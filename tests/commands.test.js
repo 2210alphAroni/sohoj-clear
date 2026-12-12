@@ -43,6 +43,23 @@ test('commands: every entry has Bangla meaning, example and keywords', () => {
   }
 });
 
+test('commands: i18n completeness — every label/meaning/warning has English without Bangla script', () => {
+  for (const category of CATEGORIES) {
+    assert.ok(typeof category.label === 'string' && category.label.length > 0, `category ${category.id} needs a label`);
+    assert.ok(typeof category.labelEn === 'string' && category.labelEn.trim().length > 0, `category ${category.id} needs labelEn`);
+    assert.ok(!BENGALI.test(category.labelEn), `category ${category.id} labelEn must not contain Bangla script`);
+  }
+  for (const entry of COMMANDS) {
+    assert.ok(BENGALI.test(entry.meaning || ''), `${entry.command} meaning must be Bangla`);
+    assert.ok(typeof entry.meaningEn === 'string' && entry.meaningEn.trim().length > 0, `${entry.command} needs meaningEn`);
+    assert.ok(!BENGALI.test(entry.meaningEn), `${entry.command} meaningEn must not contain Bangla script`);
+    if (entry.warning !== undefined) {
+      assert.ok(typeof entry.warningEn === 'string' && entry.warningEn.trim().length > 0, `${entry.command} warning needs warningEn`);
+      assert.ok(!BENGALI.test(entry.warningEn), `${entry.command} warningEn must not contain Bangla script`);
+    }
+  }
+});
+
 test('commands: danger entries have a Bangla warning', () => {
   for (const entry of COMMANDS) {
     if (entry.danger !== undefined) {

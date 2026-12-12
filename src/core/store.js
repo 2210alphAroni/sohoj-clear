@@ -33,6 +33,7 @@ function createStore(userDataDir) {
   const logFile = path.join(userDataDir, 'activity-log.json');
   const trashRecordsFile = path.join(userDataDir, 'trash-records.json');
   const settingsFile = path.join(userDataDir, 'settings.json');
+  const hiddenCacheFile = path.join(userDataDir, 'hidden-cache.json');
 
   return {
     logFile,
@@ -91,6 +92,25 @@ function createStore(userDataDir) {
     async writeSettings(settings) {
       await fsp.mkdir(path.dirname(settingsFile), { recursive: true });
       await fsp.writeFile(settingsFile, JSON.stringify(settings, null, 2), 'utf8');
+    },
+
+    /** Last hidden-files scan, for instant paint; refreshed behind it. */
+    async readHiddenCache() {
+      try {
+        const parsed = JSON.parse(await fsp.readFile(hiddenCacheFile, 'utf8'));
+        return parsed && Array.isArray(parsed.entries) ? parsed : null;
+      } catch {
+        return null;
+      }
+    },
+
+    async writeHiddenCache(data) {
+      try {
+        await fsp.mkdir(path.dirname(hiddenCacheFile), { recursive: true });
+        await fsp.writeFile(hiddenCacheFile, JSON.stringify(data), 'utf8');
+      } catch {
+        // Cache is an optimisation; never break the scan for it.
+      }
     },
 
     async removeTrashRecord(id) {

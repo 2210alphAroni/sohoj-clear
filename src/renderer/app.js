@@ -1,7 +1,7 @@
 'use strict';
 
 /* =====================================================================
-   সহজ ক্লিয়ার (Sohoj Clear) — renderer
+   MintKeeper (MintKeeper) — renderer
    Sandboxed UI only: all filesystem work happens in the main process
    through the window.sohaj bridge (see preload.js).
    ===================================================================== */
@@ -87,25 +87,17 @@ function esc(s) {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
-function bnDigits(s) {
-  const map = { 0: '০', 1: '১', 2: '২', 3: '৩', 4: '৪', 5: '৫', 6: '৬', 7: '৭', 8: '৮', 9: '৯' };
-  return String(s).replace(/[0-9]/g, (d) => map[d]);
-}
-function fmtSize(bytes) {
-  if (!bytes || bytes <= 0) return '০ বাইট';
-  const units = ['বাইট', 'KB', 'MB', 'GB', 'TB'];
-  let v = bytes; let i = 0;
-  while (v >= 1024 && i < units.length - 1) { v /= 1024; i += 1; }
-  const num = i === 0 ? String(Math.round(v)) : v.toFixed(v >= 100 ? 0 : 1);
-  return bnDigits(num) + ' ' + units[i];
-}
-function fmtCount(n) { return bnDigits(Number(n || 0).toLocaleString('en-IN')); }
-function fmtDate(iso) {
-  try {
-    return new Date(iso).toLocaleString('bn-BD', {
-      day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit',
-    });
-  } catch { return iso; }
+const fmtRaw = window.MintKeeperFormat;
+const { updateCheckFinalLines, updateInstallFinalLine, appActionFinalLine } =
+  fmtRaw;
+const i18n = window.MintKeeperI18n;
+function fmtSize(bytes) { return fmtRaw.fmtSize(bytes, state.lang); }
+function fmtCount(n) { return fmtRaw.fmtCount(n, state.lang); }
+function fmtDate(iso) { return fmtRaw.fmtDate(iso, state.lang); }
+function fmtDuration(sec) { return fmtRaw.fmtDuration(sec, state.lang); }
+function fmtRange(lo, hi) { return fmtRaw.fmtRange(lo, hi, state.lang); }
+function bnDigits(text) {
+  return i18n.localizeDigits(String(text), state.lang);
 }
 
 const debounceTimers = {};
@@ -113,20 +105,15 @@ function debounce(key, fn, ms) {
   if (debounceTimers[key]) clearTimeout(debounceTimers[key]);
   debounceTimers[key] = setTimeout(fn, ms || 160);
 }
-function fmtDuration(sec) {
-  const s = Math.max(0, Math.round(Number(sec) || 0));
-  if (s < 60) return bnDigits(String(s)) + ' সেকেন্ড';
-  const m = Math.floor(s / 60);
-  const rest = s % 60;
-  if (m < 60) {
-    return bnDigits(String(m)) + ' মিনিট' + (rest >= 15 ? ' ' + bnDigits(String(rest)) + ' সেকেন্ড' : '');
-  }
-  const h = Math.floor(m / 60);
-  return bnDigits(String(h)) + ' ঘণ্টা ' + bnDigits(String(m % 60)) + ' মিনিট';
+/** Re-render without the page jumping back to the top. */
+function keepScroll(fn) {
+  const y = window.scrollY;
+  fn();
+  window.scrollTo(0, y);
 }
-function fmtRange(lowSec, highSec) {
-  if (highSec - lowSec < 45) return 'প্রায় ' + fmtDuration((lowSec + highSec) / 2);
-  return 'আনুমানিক ' + fmtDuration(lowSec) + ' থেকে ' + fmtDuration(highSec);
+/** Render only if the user is still on that page (never hijack). */
+function renderIfCurrent(view, fn) {
+  if (state.view === view) fn();
 }
 
 /* ---------- state ---------- */
@@ -149,9 +136,16 @@ const state = {
   updateRun: null,     // { startedAt, stage, percent, finishedSec }
   updateTimer: null,
   theme: 'light',
+  lang: 'bn',
+  langPack: null,
   hidden: null,
   hiddenBusy: false,
+  hiddenRefreshing: false,
   hiddenMessage: '',
+  personalRefreshing: false,
+  partialBusy: false,
+  restoreBusy: false,
+  restoreMessage: '',
   // অ্যাপ পাতা
   appsTab: 'installed',
   installed: null,     // { items, guiCount, totalCount, totalSize, ... }
@@ -253,6 +247,10 @@ function renderStorage() {
         '<span>ভরা আছে <strong>' + fmtSize(s.used) + '</strong> (শতকরা ' +
           bnDigits(String(Math.round(pct))) + ' ভাগ)</span>' +
         '<span>খালি আছে <strong>' + fmtSize(s.free) + '</strong></span>' +
+        (s.reserved > 512 * 1024 * 1024
+          ? '<span class="storage-reserved">ভরার মধ্যে সিস্টেমের জন্য রাখা ' +
+            fmtSize(s.reserved) + ' আছে, ওটা ব্যবহার করা যায় না</span>'
+          : '') +
       '</div>' +
     '</div>';
   $('#storageRefreshBtn').onclick = refreshStorage;
@@ -323,7 +321,10 @@ function confirmModal(opts) {
     checks.forEach((c) => c.addEventListener('change', refresh));
     refresh();
 
+    let closed = false;
     function close(result) {
+      if (closed) return;
+      closed = true;
       backdrop.classList.add('hidden');
       $('#modalBody').innerHTML = '';
       $('#modalFoot').innerHTML = '';
@@ -402,6 +403,11 @@ function iconTile(iconName, extraClass) {
 /* ---------- view switching ---------- */
 function setView(id) {
   state.view = id;
+  const viewEl = $('#view');
+  viewEl.classList.remove('page-in');
+  void viewEl.offsetWidth;
+  viewEl.classList.add('page-in');
+  window.scrollTo(0, 0);
   const v = VIEWS.find((x) => x.id === id);
   $('#viewTitle').textContent = v.title;
   $('#viewSubtitle').textContent = v.subtitle;
@@ -436,6 +442,11 @@ function onLiveChanged(payload) {
 }
 async function applyLiveRefresh(areas) {
   state.livePending = false;
+  const scrollY = window.scrollY;
+  const activeId = document.activeElement && document.activeElement.id;
+  const searchIds = ['installedSearch', 'catalogSearch', 'commandSearch'];
+  const selection = searchIds.includes(activeId)
+    ? document.activeElement.selectionStart : null;
   await refreshStorage();
   const view = state.view;
   if (view === 'personal' && areas.includes('personal')) {
@@ -456,6 +467,11 @@ async function applyLiveRefresh(areas) {
     state.installed = null;
     state.catalog = null;
     if (!modalOpen()) renderApps();
+  }
+  window.scrollTo(0, scrollY);
+  if (selection != null) {
+    const again = document.getElementById(activeId);
+    if (again) { again.focus(); again.setSelectionRange(selection, selection); }
   }
 }
 function flashLivePill() {
@@ -480,9 +496,18 @@ async function renderJunk() {
     const btn = $('#junkScanBtn');
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner"></span> খোঁজা হচ্ছে…';
-    state.junk = await window.sohaj.scanJunk();
-    state.junkSelected = new Set(state.junk.filter((c) => c.size > 0).map((c) => c.id));
-    renderJunk();
+    try {
+      state.junk = await window.sohaj.scanJunk();
+      state.junkSelected = new Set(state.junk.filter((c) => c.size > 0).map((c) => c.id));
+    } catch {
+      btn.disabled = false;
+      btn.innerHTML = icon('scanSearch') + 'আবার খুঁজে দেখো';
+      const box = $('#junkResult');
+      if (box) box.innerHTML = '<div class="notice notice-danger">' + icon('alert') +
+        '<div>খুঁজে দেখা গেল না। আবার চেষ্টা করো।</div></div>';
+      return;
+    }
+    renderIfCurrent('junk', renderJunk);
   };
 
   if (!state.junk) return;
@@ -513,7 +538,7 @@ async function renderJunk() {
     chk.onchange = () => {
       if (chk.checked) state.junkSelected.add(chk.dataset.id);
       else state.junkSelected.delete(chk.dataset.id);
-      renderJunk();
+      keepScroll(renderJunk);
     };
   });
   const cleanBtn = $('#junkCleanBtn');
@@ -530,12 +555,19 @@ async function renderJunk() {
     if (!ok) return;
     cleanBtn.disabled = true;
     cleanBtn.innerHTML = '<span class="spinner"></span> পরিষ্কার হচ্ছে…';
-    const report = await window.sohaj.cleanJunk(Array.from(state.junkSelected));
-    state.junk = await window.sohaj.scanJunk();
-    state.junkSelected = new Set(state.junk.filter((c) => c.size > 0).map((c) => c.id));
+    let report;
+    try {
+      report = await window.sohaj.cleanJunk(Array.from(state.junkSelected));
+      state.junk = await window.sohaj.scanJunk();
+      state.junkSelected = new Set(state.junk.filter((c) => c.size > 0).map((c) => c.id));
+    } catch {
+      report = { error: 'পরিষ্কার করা গেল না। আবার চেষ্টা করো।' };
+    }
     await refreshStorage();
-    renderJunk();
-    $('#junkReport').innerHTML = reportHtml(report, 'permanent');
+    if (state.view === 'junk') {
+      renderJunk();
+      $('#junkReport').innerHTML = reportHtml(report, 'permanent');
+    }
   };
 }
 
@@ -584,14 +616,26 @@ function renderPartial() {
     '</div>' + listHtml + '<div id="pickReport"></div></div>';
 
   async function doPick(kind) {
-    const items = await window.sohaj.pickItems(kind);
+    if (state.partialBusy) return;
+    state.partialBusy = true;
+    let items;
+    try {
+      items = await window.sohaj.pickItems(kind);
+    } catch {
+      state.partialBusy = false;
+      const box = $('#pickReport');
+      if (box) box.innerHTML = '<div class="notice notice-danger">' + icon('alert') +
+        '<div>ফাইল বাছা গেল না। আবার চেষ্টা করো।</div></div>';
+      return;
+    }
+    state.partialBusy = false;
     for (const item of items) {
       if (!state.picked.some((p) => p.path === item.path)) {
         state.picked.push(item);
         if (!item.protectedReason) state.pickedSelected.add(item.id);
       }
     }
-    renderPartial();
+    renderIfCurrent('partial', renderPartial);
   }
   $('#pickFilesBtn').onclick = () => doPick('files');
   $('#pickFoldersBtn').onclick = () => doPick('folders');
@@ -599,18 +643,18 @@ function renderPartial() {
     chk.onchange = () => {
       if (chk.checked) state.pickedSelected.add(chk.dataset.id);
       else state.pickedSelected.delete(chk.dataset.id);
-      renderPartial();
+      keepScroll(renderPartial);
     };
   });
   $$('.pick-remove', el).forEach((btn) => {
     btn.onclick = () => {
       state.picked = state.picked.filter((p) => p.id !== btn.dataset.id);
       state.pickedSelected.delete(btn.dataset.id);
-      renderPartial();
+      keepScroll(renderPartial);
     };
   });
   $$('input[name="pickMode"]', el).forEach((radio) => {
-    radio.onchange = () => { state.pickMode = radio.value; renderPartial(); };
+    radio.onchange = () => { state.pickMode = radio.value; keepScroll(renderPartial); };
   });
   const delBtn = $('#pickDeleteBtn');
   if (delBtn) delBtn.onclick = async () => {
@@ -632,12 +676,19 @@ function renderPartial() {
       danger: permanent,
       requireWord: permanent,
     });
-    if (!ok) return;
+    if (!ok || state.partialBusy) return;
+    state.partialBusy = true;
     delBtn.disabled = true;
     delBtn.innerHTML = '<span class="spinner"></span> মোছা হচ্ছে…';
-    const report = await window.sohaj.deletePicked({
-      ids, mode: state.pickMode, confirmWord: permanent ? 'মুছো' : '',
-    });
+    let report;
+    try {
+      report = await window.sohaj.deletePicked({
+        ids, mode: state.pickMode, confirmWord: permanent ? 'মুছো' : '',
+      });
+    } catch {
+      report = { error: 'মোছা গেল না। আবার চেষ্টা করো।' };
+    }
+    state.partialBusy = false;
     if (!report.error) {
       const gone = new Set(report.deleted.map((d) => d.path));
       state.picked = state.picked.filter((p) => !gone.has(p.path));
@@ -645,8 +696,10 @@ function renderPartial() {
         Array.from(state.pickedSelected).filter((id) => state.picked.some((p) => p.id === id)));
     }
     await refreshStorage();
-    renderPartial();
-    $('#pickReport').innerHTML = reportHtml(report, state.pickMode);
+    if (state.view === 'partial') {
+      renderPartial();
+      $('#pickReport').innerHTML = reportHtml(report, state.pickMode);
+    }
   };
 }
 
@@ -655,7 +708,18 @@ async function renderPersonal() {
   const el = $('#view');
   if (!state.personal) {
     el.innerHTML = '<div class="card"><p><span class="spinner"></span> ফোল্ডারগুলো খুঁজে দেখা হচ্ছে…</p></div>';
-    state.personal = await window.sohaj.scanPersonal();
+    try {
+      state.personal = await window.sohaj.scanPersonal();
+    } catch {
+      if (state.view !== 'personal') return;
+      el.innerHTML = '<div class="card"><div class="notice notice-danger">' + icon('alert') +
+        '<div>ফোল্ডারগুলো দেখা গেল না। আবার চেষ্টা করো।</div></div>' +
+        '<div class="btn-row"><button class="btn btn-ghost" id="personalRetry">' +
+        icon('refresh') + 'আবার দেখো</button></div></div>';
+      const retry = $('#personalRetry');
+      if (retry) retry.onclick = () => renderPersonal();
+      return;
+    }
     if (state.view !== 'personal') return;
   }
   const data = state.personal;
@@ -704,16 +768,28 @@ async function renderPersonal() {
     chk.onchange = () => {
       if (chk.checked) state.personalSelected.add(chk.dataset.id);
       else state.personalSelected.delete(chk.dataset.id);
-      renderPersonal();
+      keepScroll(renderPersonal);
     };
   });
   $$('input[name="personalMode"]', el).forEach((radio) => {
-    radio.onchange = () => { state.personalMode = radio.value; renderPersonal(); };
+    radio.onchange = () => { state.personalMode = radio.value; keepScroll(renderPersonal); };
   });
-  $('#personalRescanBtn').onclick = async () => {
-    state.personal = null;
-    state.personalSelected.clear();
+  const rescanBtn = $('#personalRescanBtn');
+  if (state.personalRefreshing) {
+    rescanBtn.disabled = true;
+    rescanBtn.innerHTML = '<span class="spinner"></span> হালনাগাদ হচ্ছে…';
+  }
+  rescanBtn.onclick = async () => {
+    if (state.personalRefreshing) return;
+    state.personalRefreshing = true;
     renderPersonal();
+    try {
+      state.personal = await window.sohaj.scanPersonal();
+      state.personalSelected = new Set(Array.from(state.personalSelected)
+        .filter((id) => state.personal.folders.some((f) => f.id === id && f.childCount > 0)));
+    } catch { /* keep the last honest figures */ }
+    state.personalRefreshing = false;
+    renderIfCurrent('personal', () => keepScroll(renderPersonal));
   };
   const delBtn = $('#personalDeleteBtn');
   delBtn.onclick = async () => {
@@ -741,30 +817,61 @@ async function renderPersonal() {
     if (!ok) return;
     delBtn.disabled = true;
     delBtn.innerHTML = '<span class="spinner"></span> মোছা হচ্ছে…';
-    const report = await window.sohaj.deletePersonal({
-      folderIds: chosenFolders.map((f) => f.id),
-      mode: state.personalMode,
-      confirmWord: permanent ? 'মুছো' : '',
-      backupConfirmed: permanent ? true : false,
-    });
-    state.personal = await window.sohaj.scanPersonal();
-    state.personalSelected.clear();
+    let report;
+    try {
+      report = await window.sohaj.deletePersonal({
+        folderIds: chosenFolders.map((f) => f.id),
+        mode: state.personalMode,
+        confirmWord: permanent ? 'মুছো' : '',
+        backupConfirmed: permanent ? true : false,
+      });
+      state.personal = await window.sohaj.scanPersonal();
+      state.personalSelected.clear();
+    } catch {
+      report = { error: 'মোছা গেল না। আবার চেষ্টা করো।' };
+    }
     await refreshStorage();
-    renderPersonal();
-    $('#personalReport').innerHTML = reportHtml(report, state.personalMode);
+    if (state.view === 'personal') {
+      renderPersonal();
+      $('#personalReport').innerHTML = reportHtml(report, state.personalMode);
+    }
   };
 }
 
 /* ----- ফেরত আনা (restore from Trash) ----- */
 async function renderRestore(messageHtml) {
+  if (messageHtml !== undefined) state.restoreMessage = messageHtml;
   const el = $('#view');
-  if (!state.restoreItems) {
+  if (state.restoreItems) {
+    // Paint the last known list instantly; refresh behind it.
+    paintRestore();
+  } else {
     el.innerHTML = '<div class="card"><p><span class="spinner"></span> Trash-এর তালিকা আনা হচ্ছে…</p></div>';
   }
-  state.restoreItems = await window.sohaj.listRestore();
-  if (state.view !== 'restore') return;
+  let fresh;
+  try {
+    fresh = await window.sohaj.listRestore();
+  } catch {
+    if (!state.restoreItems && state.view === 'restore') {
+      el.innerHTML = '<div class="card"><div class="notice notice-danger">' + icon('alert') +
+        '<div>Trash-এর তালিকা আনা গেল না। আবার চেষ্টা করো।</div></div>' +
+        '<div class="btn-row"><button class="btn btn-ghost" id="restoreRetry">' +
+        icon('refresh') + 'আবার দেখো</button></div></div>';
+      const retry = $('#restoreRetry');
+      if (retry) retry.onclick = () => renderRestore();
+    }
+    return;
+  }
+  state.restoreItems = fresh;
+  if (state.view === 'restore' && !state.restoreBusy) {
+    keepScroll(paintRestore);
+  }
+}
 
-  const items = state.restoreItems;
+function paintRestore() {
+  const el = $('#view');
+  const items = state.restoreItems || [];
+  const messageHtml = state.restoreMessage;
   const available = items.filter((i) => i.available);
   const unavailable = items.filter((i) => !i.available);
   const totalSize = available.reduce((s, i) => s + (i.size || 0), 0);
@@ -829,7 +936,8 @@ async function renderRestore(messageHtml) {
   el.innerHTML = html;
 
   function showMessage(htmlMsg) {
-    renderRestore(htmlMsg);
+    state.restoreMessage = htmlMsg;
+    if (state.view === 'restore') renderRestore();
   }
   function errorHtml(msg) {
     return '<div class="notice notice-danger">' + icon('alert') + '<div>' + esc(msg) + '</div></div>';
@@ -840,9 +948,17 @@ async function renderRestore(messageHtml) {
 
   $$('.restore-btn', el).forEach((btn) => {
     btn.onclick = async () => {
+      if (state.restoreBusy) return;
+      state.restoreBusy = true;
       btn.disabled = true;
       btn.innerHTML = '<span class="spinner"></span> ফেরত আনা হচ্ছে…';
-      const res = await window.sohaj.restoreItem(btn.dataset.id);
+      let res;
+      try {
+        res = await window.sohaj.restoreItem(btn.dataset.id);
+      } catch {
+        res = { error: 'ফেরত আনা গেল না। আবার চেষ্টা করো।' };
+      }
+      state.restoreBusy = false;
       await refreshStorage();
       if (res.error) {
         showMessage(errorHtml(res.error));
@@ -869,8 +985,15 @@ async function renderRestore(messageHtml) {
         confirmLabel: 'হ্যাঁ, স্থায়ীভাবে মুছো',
         danger: true,
       });
-      if (!ok) return;
-      const res = await window.sohaj.permanentDeleteTrashed(btn.dataset.id);
+      if (!ok || state.restoreBusy) return;
+      state.restoreBusy = true;
+      let res;
+      try {
+        res = await window.sohaj.permanentDeleteTrashed(btn.dataset.id);
+      } catch {
+        res = { error: 'মোছা গেল না। আবার চেষ্টা করো।' };
+      }
+      state.restoreBusy = false;
       await refreshStorage();
       if (res.error) showMessage(errorHtml(res.error));
       else showMessage(okHtml('<strong>' + esc(res.name) + '</strong> স্থায়ীভাবে মোছা হয়েছে। ' +
@@ -880,8 +1003,11 @@ async function renderRestore(messageHtml) {
 
   $$('.forget-btn', el).forEach((btn) => {
     btn.onclick = async () => {
-      await window.sohaj.forgetTrashed(btn.dataset.id);
-      renderRestore();
+      if (state.restoreBusy) return;
+      state.restoreBusy = true;
+      try { await window.sohaj.forgetTrashed(btn.dataset.id); } catch { /* list refresh will tell */ }
+      state.restoreBusy = false;
+      renderIfCurrent('restore', () => renderRestore());
     };
   });
 
@@ -894,10 +1020,17 @@ async function renderRestore(messageHtml) {
         '<p style="margin-top:8px">কোথাও একই নামের জিনিস থাকলে নামের পাশে “(ফেরত আনা)” যোগ হবে — কিছুই ওপরে লেখা হবে না।</p>',
       confirmLabel: 'হ্যাঁ, সব ফেরত আনো',
     });
-    if (!ok) return;
+    if (!ok || state.restoreBusy) return;
+    state.restoreBusy = true;
     restoreAllBtn.disabled = true;
     restoreAllBtn.innerHTML = '<span class="spinner"></span> ফেরত আনা হচ্ছে…';
-    const res = await window.sohaj.restoreAll();
+    let res;
+    try {
+      res = await window.sohaj.restoreAll();
+    } catch {
+      res = { restored: [], failed: [{ name: 'সবগুলো' }] };
+    }
+    state.restoreBusy = false;
     await refreshStorage();
     let msg = okHtml('<strong>' + fmtCount(res.restored.length) + 'টি</strong> জিনিস ফেরত আনা হয়েছে।');
     if (res.failed.length) {
@@ -920,8 +1053,15 @@ async function renderRestore(messageHtml) {
       danger: true,
       requireWord: true,
     });
-    if (!ok) return;
-    const res = await window.sohaj.permanentDeleteAllTrashed({ confirmWord: 'মুছো' });
+    if (!ok || state.restoreBusy) return;
+    state.restoreBusy = true;
+    let res;
+    try {
+      res = await window.sohaj.permanentDeleteAllTrashed({ confirmWord: 'মুছো' });
+    } catch {
+      res = { error: 'মোছা গেল না। আবার চেষ্টা করো।' };
+    }
+    state.restoreBusy = false;
     await refreshStorage();
     if (res.error) showMessage(errorHtml(res.error));
     else showMessage(okHtml('<strong>' + fmtCount(res.deletedCount) + 'টি</strong> জিনিস স্থায়ীভাবে মোছা হয়েছে। ' +
@@ -930,8 +1070,11 @@ async function renderRestore(messageHtml) {
 
   const clearBtn = $('#clearUnavailableBtn');
   if (clearBtn) clearBtn.onclick = async () => {
-    await window.sohaj.clearUnavailableTrashed();
-    renderRestore();
+    if (state.restoreBusy) return;
+    state.restoreBusy = true;
+    try { await window.sohaj.clearUnavailableTrashed(); } catch { /* list refresh will tell */ }
+    state.restoreBusy = false;
+    renderIfCurrent('restore', () => renderRestore());
   };
 }
 
@@ -951,15 +1094,45 @@ const HIDDEN_CATEGORY_UI = {
     intro: 'এখানে চাবি, পাসওয়ার্ড আর সিস্টেম চালুর জিনিস থাকে। এগুলো মুছলে অ্যাকাউন্টে ঢোকা বা ল্যাপটপ চালু হওয়াই বন্ধ হয়ে যেতে পারে — তাই এই অ্যাপ থেকে মোছার কোনো উপায় রাখা হয়নি।' },
 };
 
+async function refreshHiddenInBackground() {
+  if (state.hiddenRefreshing) return;
+  state.hiddenRefreshing = true;
+  try {
+    const data = await window.sohaj.scanHidden(true);
+    if (data && data.entries) state.hidden = data;
+  } catch { /* keep the last honest figures */ }
+  state.hiddenRefreshing = false;
+  if (state.view === 'hidden' && !state.hiddenBusy && state.hidden) {
+    keepScroll(() => paintHidden(state.hidden, false));
+  }
+}
+
 async function renderHidden() {
   const el = $('#view');
-  if (!state.hidden) {
-    el.innerHTML = '<div class="card"><p><span class="spinner"></span> লুকানো ফাইল খোঁজা হচ্ছে…</p></div>';
+  if (state.hidden) {
+    // Instant: paint the last known list, refresh behind it.
+    paintHidden(state.hidden, true);
+    refreshHiddenInBackground();
+    return;
   }
+  el.innerHTML = '<div class="card"><p><span class="spinner"></span> লুকানো ফাইল খোঁজা হচ্ছে…</p></div>';
+  // A cached scan from a previous session paints instantly too.
+  try {
+    const cached = await window.sohaj.scanHidden(false);
+    if (cached && cached.entries && cached.entries.length) {
+      state.hidden = cached;
+      if (state.view === 'hidden') {
+        paintHidden(cached, true);
+        refreshHiddenInBackground();
+      }
+      return;
+    }
+  } catch { /* fall through to a fresh scan */ }
   let data;
   try {
-    data = await window.sohaj.scanHidden();
+    data = await window.sohaj.scanHidden(true);
   } catch (e) {
+    if (state.view !== 'hidden') return;
     el.innerHTML = '<div class="card"><div class="notice notice-danger">' + icon('alert') +
       '<div>লুকানো ফাইল দেখা গেল না। আবার চেষ্টা করো।</div></div>' +
       '<div class="btn-row"><button class="btn btn-ghost" id="hiddenRetry">' +
@@ -968,8 +1141,13 @@ async function renderHidden() {
     if (retry) retry.onclick = () => { state.hidden = null; renderHidden(); };
     return;
   }
-  if (state.view !== 'hidden') return;
   state.hidden = data;
+  if (state.view !== 'hidden') return;
+  paintHidden(data, false);
+}
+
+function paintHidden(data, refreshing) {
+  const el = $('#view');
 
   const maxSize = Math.max(1, ...data.entries.map((e) => e.size));
   const freeNow = state.storage ? state.storage.free : null;
@@ -985,7 +1163,12 @@ async function renderHidden() {
       : '') +
     '। বড়গুলো উপরে আছে। কোনো অ্যাপ খোলা থাকলে তার ক্যাশ পরিষ্কারের আগে অ্যাপটা বন্ধ করে নাও।</p>' +
     '<div class="btn-row"><button class="btn btn-ghost" id="hiddenRefresh">' +
-    icon('refresh') + 'আবার দেখো</button></div></div>';
+    icon('refresh') + 'আবার দেখো</button>' +
+    (refreshing
+      ? '<span class="refreshing-note muted small"><span class="spinner"></span>' +
+        'হালনাগাদ হচ্ছে… আগের হিসাব দেখানো হচ্ছে</span>'
+      : '') +
+    '</div></div>';
 
   if (!data.entries.length) {
     html += '<div class="card empty">' + icon('circleCheck') +
@@ -997,8 +1180,8 @@ async function renderHidden() {
     const items = data.entries.filter((e) => e.category === category);
     if (!items.length) continue;
     const ui = HIDDEN_CATEGORY_UI[category];
-    const sectionSize = items.filter((e) => !e.container)
-      .reduce((s, e) => s + e.size, 0);
+    const sectionSize = items
+      .reduce((s, e) => s + (e.countedSize != null ? e.countedSize : e.size), 0);
     html += '<div class="card"><h2>' + icon(ui.icon) + ' ' + esc(ui.title) + '</h2>' +
       '<p class="muted">' + esc(ui.intro) + '</p>' +
       '<p class="muted small" style="margin-top:6px">এই ভাগে মোট প্রায় <strong>' +
@@ -1009,14 +1192,14 @@ async function renderHidden() {
       let actions = '';
       if (category === 'safe') {
         actions = '<button class="btn btn-primary btn-small" data-hidden-clean="' +
-          esc(item.id) + '"' + (state.hiddenBusy || item.size === 0 ? ' disabled' : '') + '>' +
+          esc(item.id) + '"' + (state.hiddenBusy || refreshing || item.size === 0 ? ' disabled' : '') + '>' +
           icon('sparkles') + 'পরিষ্কার করো</button>';
       } else if (category === 'caution' || category === 'unknown') {
         actions = '<button class="btn btn-ghost btn-small" data-hidden-trash="' +
-          esc(item.id) + '"' + (state.hiddenBusy ? ' disabled' : '') + '>' +
+          esc(item.id) + '"' + (state.hiddenBusy || refreshing ? ' disabled' : '') + '>' +
           icon('trash') + 'Trash-এ ফেলো</button>' +
           '<button class="btn btn-danger-ghost btn-small" data-hidden-permanent="' +
-          esc(item.id) + '"' + (state.hiddenBusy ? ' disabled' : '') + '>' +
+          esc(item.id) + '"' + (state.hiddenBusy || refreshing ? ' disabled' : '') + '>' +
           icon('flame') + 'স্থায়ীভাবে মুছো</button>';
       } else {
         actions = '<span class="protected-note">' + icon('lock') + 'তালা দেওয়া</span>';
@@ -1041,13 +1224,18 @@ async function renderHidden() {
   }
 
   el.innerHTML = html;
-  $('#hiddenRefresh').onclick = () => renderHidden();
+  $('#hiddenRefresh').onclick = () => {
+    state.hiddenMessage = '';
+    if (state.hidden) paintHidden(state.hidden, true);
+    refreshHiddenInBackground();
+  };
 
   const byId = (id) => data.entries.find((e) => e.id === id);
 
   async function doDelete(item, mode) {
+    if (state.hiddenBusy) return;
     state.hiddenBusy = true;
-    renderHidden();
+    paintHidden(data, false);
     let report;
     try {
       report = await window.sohaj.deleteHidden({
@@ -1068,7 +1256,13 @@ async function renderHidden() {
       state.hiddenMessage = reportHtml(report, mode);
     }
     await refreshStorage();
-    renderHidden();
+    try {
+      const fresh = await window.sohaj.scanHidden(true);
+      if (fresh && fresh.entries) state.hidden = fresh;
+    } catch { /* keep last figures; message already explains */ }
+    if (state.view === 'hidden' && state.hidden) {
+      keepScroll(() => paintHidden(state.hidden, false));
+    }
   }
 
   $$('[data-hidden-clean]').forEach((btn) => {
@@ -1118,6 +1312,18 @@ async function renderHidden() {
       if (ok) doDelete(item, 'permanent');
     };
   });
+}
+
+
+function appendUpdateLog(line) {
+  if (state.updateLog[state.updateLog.length - 1] !== line) {
+    state.updateLog.push(line);
+  }
+}
+function appendAppsLog(line) {
+  if (state.appsLog[state.appsLog.length - 1] !== line) {
+    state.appsLog.push(line);
+  }
 }
 
 /* ----- Mint আপডেট: সময়ের তালিকা (time schedule) ----- */
@@ -1323,18 +1529,25 @@ function renderUpdates() {
   wireRestartButton();
 
   async function doCheck(refresh) {
+    if (state.updateBusy) return;
     state.updateBusy = true;
     state.updateMessage = '';
+    state.updateRun = null;
     state.updateLog = [refresh ? 'নতুন তালিকা আনা হচ্ছে…' : 'আপডেট খোঁজা হচ্ছে…'];
     renderUpdates();
     try {
       state.updateResult = await window.sohaj.checkUpdates({ refresh });
+      // The log must agree with the status card: always end with a
+      // clear final line, never a leftover "খোঁজা হচ্ছে…".
+      updateCheckFinalLines(state.updateResult).forEach(appendUpdateLog);
     } catch (e) {
       state.updateMessage = '<div class="notice notice-danger">' + icon('alert') +
-        '<div>আপডেট দেখা গেল না। আবার চেষ্টা করো।</div></div>';
+        '<div>আপডেট দেখা গেল না। ইন্টারনেট দেখে আবার চেষ্টা করো।</div></div>';
+      appendUpdateLog('খোঁজা শেষ হয়নি — আবার চেষ্টা করো।');
+    } finally {
+      state.updateBusy = false;
     }
-    state.updateBusy = false;
-    renderUpdates();
+    renderIfCurrent('updates', renderUpdates);
   }
   $('#checkUpdatesBtn').onclick = () => doCheck(false);
   $('#refreshCheckBtn').onclick = () => doCheck(true);
@@ -1355,7 +1568,7 @@ function renderUpdates() {
         'আপডেট শেষ না হওয়া পর্যন্ত এই অ্যাপ আর ল্যাপটপ বন্ধ করব না।',
       ],
     });
-    if (!ok) return;
+    if (!ok || state.updateBusy) return;
     state.updateBusy = true;
     state.updateMessage = '';
     state.updateLog = ['আপডেট শুরু হচ্ছে…'];
@@ -1398,8 +1611,9 @@ function renderUpdates() {
         '<div>' + esc(result.error ? result.error.message : 'আপডেট দেওয়া গেল না।') + '</div></div>';
       if (result.reboot && state.updateResult) state.updateResult.reboot = result.reboot;
     }
+    appendUpdateLog(updateInstallFinalLine(result));
     await refreshStorage();
-    renderUpdates();
+    renderIfCurrent('updates', renderUpdates);
   };
 }
 
@@ -1452,8 +1666,13 @@ async function renderInstalledApps() {
     try {
       state.installed = await window.sohaj.listApps();
     } catch {
+      if (state.view !== 'apps') return;
       body.innerHTML = '<div class="notice notice-danger">' + icon('alert') +
-        '<div>অ্যাপের তালিকা আনা গেল না। আবার চেষ্টা করো।</div></div>';
+        '<div>অ্যাপের তালিকা আনা গেল না। আবার চেষ্টা করো।</div></div>' +
+        '<div class="btn-row"><button class="btn btn-ghost" id="installedRetry">' +
+        icon('refresh') + 'আবার দেখো</button></div>';
+      const retry = $('#installedRetry');
+      if (retry) retry.onclick = () => renderApps();
       return;
     }
     if (state.view !== 'apps' || state.appsTab !== 'installed') return;
@@ -1535,7 +1754,7 @@ async function renderInstalledApps() {
     state.installedLimit = 100;
     debounce('installedSearch', () => {
       const pos = searchInput.selectionStart;
-      renderInstalledApps();
+      keepScroll(renderInstalledApps);
       const again = $('#installedSearch');
       if (again) { again.focus(); again.setSelectionRange(pos, pos); }
     });
@@ -1543,12 +1762,12 @@ async function renderInstalledApps() {
   const installedMore = $('#installedMoreBtn');
   if (installedMore) installedMore.onclick = () => {
     state.installedLimit += 100;
-    renderInstalledApps();
+    keepScroll(renderInstalledApps);
   };
-  $('#showGuiBtn').onclick = () => { state.installedShowAll = false; renderInstalledApps(); };
-  $('#showAllBtn').onclick = () => { state.installedShowAll = true; renderInstalledApps(); };
-  $('#sortSizeBtn').onclick = () => { state.installedSort = 'size'; renderInstalledApps(); };
-  $('#sortNameBtn').onclick = () => { state.installedSort = 'name'; renderInstalledApps(); };
+  $('#showGuiBtn').onclick = () => { state.installedShowAll = false; keepScroll(renderInstalledApps); };
+  $('#showAllBtn').onclick = () => { state.installedShowAll = true; keepScroll(renderInstalledApps); };
+  $('#sortSizeBtn').onclick = () => { state.installedSort = 'size'; keepScroll(renderInstalledApps); };
+  $('#sortNameBtn').onclick = () => { state.installedSort = 'name'; keepScroll(renderInstalledApps); };
   $('#appsRefreshBtn').onclick = () => {
     state.installed = null;
     state.catalog = null;
@@ -1561,14 +1780,24 @@ async function renderInstalledApps() {
 }
 
 async function uninstallFlow(key) {
+  if (state.appsBusy) return;
   const item = state.installed.items.find((i) => i.key === key);
   if (!item) return;
+  state.appsBusy = true;
   state.appsMessage = '';
-  const sim = await window.sohaj.simulateUninstall(key);
+  renderIfCurrent('apps', renderApps);
+  let sim;
+  try {
+    sim = await window.sohaj.simulateUninstall(key);
+  } catch {
+    sim = { ok: false, error: { message: 'সরানোর হিসাব দেখা গেল না। আবার চেষ্টা করো।' } };
+  }
   if (!sim.ok) {
+    state.appsBusy = false;
     state.appsMessage = '<div class="notice notice-danger">' + icon('alert') +
       '<div>' + esc(sim.error.message) + '</div></div>';
-    renderApps();
+    appendAppsLog(item.name + ' সরানো শুরুই হয়নি — ওপরের বার্তা দেখো।');
+    renderIfCurrent('apps', renderApps);
     return;
   }
   const alsoRemoved = (sim.removed || []).filter((n) => n !== item.packageName);
@@ -1591,10 +1820,13 @@ async function uninstallFlow(key) {
     confirmLabel: 'হ্যাঁ, সরাও',
     danger: true,
   });
-  if (!ok) return;
-  state.appsBusy = true;
+  if (!ok) {
+    state.appsBusy = false;
+    renderIfCurrent('apps', renderApps);
+    return;
+  }
   state.appsLog = [item.name + ' সরানো হচ্ছে…'];
-  renderApps();
+  renderIfCurrent('apps', renderApps);
   let result;
   try {
     result = await window.sohaj.uninstallApp(key);
@@ -1604,13 +1836,14 @@ async function uninstallFlow(key) {
   state.appsBusy = false;
   state.installed = null;
   state.catalog = null;
+  appendAppsLog(appActionFinalLine('uninstall', item.name, result));
   state.appsMessage = result.ok
     ? '<div class="notice notice-ok">' + icon('circleCheck') +
       '<div><strong>' + esc(item.name) + '</strong> সরানো হয়ে গেছে।</div></div>'
     : '<div class="notice notice-danger">' + icon('alert') +
       '<div>' + esc(result.error ? result.error.message : 'সরানো গেল না।') + '</div></div>';
   await refreshStorage();
-  renderApps();
+  renderIfCurrent('apps', renderApps);
 }
 
 async function renderCatalog() {
@@ -1619,10 +1852,15 @@ async function renderCatalog() {
   if (!state.catalog) {
     body.innerHTML = '<div class="card"><p><span class="spinner"></span> অ্যাপের তালিকা আনা হচ্ছে…</p></div>';
     try {
-      state.catalog = await window.sohaj.listCatalog();
+      state.catalog = await window.sohaj.listCatalog(state.lang);
     } catch {
+      if (state.view !== 'apps') return;
       body.innerHTML = '<div class="notice notice-danger">' + icon('alert') +
-        '<div>তালিকা আনা গেল না। আবার চেষ্টা করো।</div></div>';
+        '<div>তালিকা আনা গেল না। আবার চেষ্টা করো।</div></div>' +
+        '<div class="btn-row"><button class="btn btn-ghost" id="catalogRetry">' +
+        icon('refresh') + 'আবার দেখো</button></div>';
+      const retry = $('#catalogRetry');
+      if (retry) retry.onclick = () => renderApps();
       return;
     }
     if (state.view !== 'apps' || state.appsTab !== 'catalog') return;
@@ -1648,7 +1886,10 @@ async function renderCatalog() {
   const cards = filtered.slice(0, state.catalogLimit).map((entry) => {
     const cat = categories.find((c) => c.id === entry.category);
     const action = entry.installed
-      ? '<span class="badge badge-ok">' + icon('check') + 'বসানো আছে</span>'
+      ? '<span class="badge badge-ok">' + icon('check') + 'বসানো আছে</span>' +
+        '<button class="btn btn-danger-ghost btn-small catalog-uninstall-btn" data-key="' +
+        esc(entry.source + ':' + entry.package) + '"' +
+        (state.appsBusy ? ' disabled' : '') + '>' + icon('trash') + 'সরাও</button>'
       : '<button class="btn btn-primary btn-small install-btn" data-id="' + entry.id + '"' +
         (state.appsBusy ? ' disabled' : '') + '>' + icon('download') + 'বসাও</button>';
     return '<div class="app-card">' +
@@ -1689,7 +1930,7 @@ async function renderCatalog() {
     state.catalogLimit = 48;
     debounce('catalogSearch', () => {
       const pos = searchInput.selectionStart;
-      renderCatalog();
+      keepScroll(renderCatalog);
       const again = $('#catalogSearch');
       if (again) { again.focus(); again.setSelectionRange(pos, pos); }
     });
@@ -1697,25 +1938,42 @@ async function renderCatalog() {
   const catalogMore = $('#catalogMoreBtn');
   if (catalogMore) catalogMore.onclick = () => {
     state.catalogLimit += 48;
-    renderCatalog();
+    keepScroll(renderCatalog);
   };
   $$('.chip', body).forEach((chip) => {
     chip.onclick = () => {
       state.catalogCategory = chip.dataset.cat;
       state.catalogLimit = 48;
-      renderCatalog();
+      keepScroll(renderCatalog);
     };
   });
   $$('.install-btn', body).forEach((btn) => {
     btn.onclick = () => installFlow(btn.dataset.id);
   });
+  $$('.catalog-uninstall-btn', body).forEach((btn) => {
+    btn.onclick = async () => {
+      // Uninstall needs the installed list (names, protection flags).
+      if (!state.installed) {
+        try { state.installed = await window.sohaj.listApps(); } catch { return; }
+      }
+      uninstallFlow(btn.dataset.key);
+    };
+  });
 }
 
 async function installFlow(id) {
+  if (state.appsBusy) return;
   const entry = state.catalog.entries.find((e) => e.id === id);
   if (!entry) return;
+  state.appsBusy = true;
   state.appsMessage = '';
-  const sim = await window.sohaj.simulateInstall(id);
+  renderIfCurrent('apps', renderApps);
+  let sim;
+  try {
+    sim = await window.sohaj.simulateInstall(id);
+  } catch {
+    sim = null;
+  }
   const sizeLines = [];
   if (sim && sim.ok && sim.downloadBytes) {
     sizeLines.push('ডাউনলোড হবে প্রায় <strong>' + fmtSize(sim.downloadBytes) + '</strong>');
@@ -1732,10 +1990,13 @@ async function installFlow(id) {
       'পাসওয়ার্ডটা সেখানেই দেবে, অ্যাপ দেখবে না। বসানো শেষ না হওয়া পর্যন্ত অ্যাপ বন্ধ কোরো না।</p>',
     confirmLabel: 'হ্যাঁ, বসাও',
   });
-  if (!ok) return;
-  state.appsBusy = true;
+  if (!ok) {
+    state.appsBusy = false;
+    renderIfCurrent('apps', renderApps);
+    return;
+  }
   state.appsLog = [entry.name + ' বসানো হচ্ছে…'];
-  renderApps();
+  renderIfCurrent('apps', renderApps);
   let result;
   try {
     result = await window.sohaj.installCatalogApp(id);
@@ -1745,6 +2006,7 @@ async function installFlow(id) {
   state.appsBusy = false;
   state.installed = null;
   state.catalog = null;
+  appendAppsLog(appActionFinalLine('install', entry.name, result));
   state.appsMessage = result.ok
     ? '<div class="notice notice-ok">' + icon('circleCheck') +
       '<div><strong>' + esc(entry.name) + '</strong> বসানো হয়ে গেছে। মেনুতে খুঁজলেই পাবে।' +
@@ -1752,7 +2014,7 @@ async function installFlow(id) {
     : '<div class="notice notice-danger">' + icon('alert') +
       '<div>' + esc(result.error ? result.error.message : 'বসানো গেল না।') + '</div></div>';
   await refreshStorage();
-  renderApps();
+  renderIfCurrent('apps', renderApps);
 }
 
 /* ----- কমান্ড শেখা (command reference) ----- */
@@ -1761,10 +2023,15 @@ async function renderCommands() {
   if (!state.commands) {
     el.innerHTML = '<div class="card"><p><span class="spinner"></span> কমান্ডের তালিকা আনা হচ্ছে…</p></div>';
     try {
-      state.commands = await window.sohaj.listCommands();
+      state.commands = await window.sohaj.listCommands(state.lang);
     } catch {
+      if (state.view !== 'commands') return;
       el.innerHTML = '<div class="notice notice-danger">' + icon('alert') +
-        '<div>তালিকা আনা গেল না। আবার চেষ্টা করো।</div></div>';
+        '<div>তালিকা আনা গেল না। আবার চেষ্টা করো।</div></div>' +
+        '<div class="btn-row"><button class="btn btn-ghost" id="commandsRetry">' +
+        icon('refresh') + 'আবার দেখো</button></div>';
+      const retry = $('#commandsRetry');
+      if (retry) retry.onclick = () => renderCommands();
       return;
     }
     if (state.view !== 'commands') return;
@@ -1832,7 +2099,7 @@ async function renderCommands() {
     state.commandLimit = 60;
     debounce('commandSearch', () => {
       const pos = searchInput.selectionStart;
-      renderCommands();
+      keepScroll(renderCommands);
       const again = $('#commandSearch');
       if (again) { again.focus(); again.setSelectionRange(pos, pos); }
     });
@@ -1840,13 +2107,13 @@ async function renderCommands() {
   const commandMore = $('#commandMoreBtn');
   if (commandMore) commandMore.onclick = () => {
     state.commandLimit += 60;
-    renderCommands();
+    keepScroll(renderCommands);
   };
   $$('.chip', el).forEach((chip) => {
     chip.onclick = () => {
       state.commandCategory = chip.dataset.cmdCat;
       state.commandLimit = 60;
-      renderCommands();
+      keepScroll(renderCommands);
     };
   });
   $$('.copy-btn', el).forEach((btn) => {
@@ -1868,7 +2135,7 @@ function renderGuide() {
     '<div class="card">' +
     '<h2>আগে সত্যি কথাটা জেনে নাও</h2>' +
     '<p>Linux Mint <strong>চলা অবস্থায়</strong> কোনো অ্যাপ সেই ডিস্কটাকেই পুরোপুরি খালি করতে পারে না — ' +
-    'কারণ অ্যাপটা নিজেই ওই ডিস্ক থেকে চলছে। তাই সহজ ক্লিয়ারে পুরো ডিস্ক মোছার কোনো বোতাম নেই, থাকলেও সেটা ভুয়া হতো।</p>' +
+    'কারণ অ্যাপটা নিজেই ওই ডিস্ক থেকে চলছে। তাই MintKeeperে পুরো ডিস্ক মোছার কোনো বোতাম নেই, থাকলেও সেটা ভুয়া হতো।</p>' +
     '<p>পুরো ডিস্ক খালি করার আসল নিয়ম হলো: <strong>বুটেবল USB (পেনড্রাইভ) দিয়ে ল্যাপটপ চালু করে</strong>, ' +
     'সেখান থেকে ভেতরের ডিস্ক খালি করা। নিচে পুরো নিয়মটা ধাপে ধাপে দেওয়া হলো।</p>' +
     '<div class="notice notice-amber">' + icon('alert') +
@@ -1947,7 +2214,19 @@ function renderGuide() {
 async function renderLog() {
   const el = $('#view');
   el.innerHTML = '<div class="card"><p><span class="spinner"></span> তালিকা আনা হচ্ছে…</p></div>';
-  const log = await window.sohaj.listLog();
+  let log;
+  try {
+    log = await window.sohaj.listLog();
+  } catch {
+    if (state.view !== 'log') return;
+    el.innerHTML = '<div class="card"><div class="notice notice-danger">' + icon('alert') +
+      '<div>ইতিহাস আনা গেল না। আবার চেষ্টা করো।</div></div>' +
+      '<div class="btn-row"><button class="btn btn-ghost" id="logRetry">' +
+      icon('refresh') + 'আবার দেখো</button></div></div>';
+    const retry = $('#logRetry');
+    if (retry) retry.onclick = () => renderLog();
+    return;
+  }
   if (state.view !== 'log') return;
   if (!log.length) {
     el.innerHTML = '<div class="card"><div class="empty">' + icon('history') +
@@ -1991,8 +2270,67 @@ async function renderLog() {
       danger: true,
     });
     if (!ok) return;
-    await window.sohaj.clearLog();
-    renderLog();
+    try { await window.sohaj.clearLog(); } catch { /* refresh shows the truth */ }
+    renderIfCurrent('log', renderLog);
+  };
+}
+
+/* ---------- language (12 languages, lazy packs) ---------- */
+function translateDom(root) {
+  i18n.applyTo(root || document.body, state.langPack, state.lang);
+}
+let i18nObserver = null;
+function startI18nObserver() {
+  if (i18nObserver || typeof MutationObserver === 'undefined') return;
+  i18nObserver = new MutationObserver((mutations) => {
+    if (i18n.isApplying()) return;
+    // Any fresh Bangla the app just rendered gets translated in place;
+    // page state, scroll and focus are untouched.
+    translateDom(document.body);
+  });
+  i18nObserver.observe(document.body, {
+    childList: true, subtree: true, characterData: true,
+  });
+}
+async function applyLang(code, rerender) {
+  const next = i18n.isLang(code) ? code : 'bn';
+  state.langPack = await i18n.loadPack(next);
+  state.lang = next;
+  const info = i18n.langInfo(next);
+  document.documentElement.lang = info.locale;
+  document.documentElement.dir = info.dir;
+  const select = $('#langSelect');
+  if (select) select.value = next;
+  if (rerender) {
+    // Catalog/command data is localized in the main process; refetch it
+    // in the new language. Everything else re-renders from Bangla
+    // source and the DOM translator paints the chosen language.
+    state.catalog = null;
+    state.commands = null;
+    const v = VIEWS.find((x) => x.id === state.view);
+    if (v) {
+      $('#viewTitle').textContent = v.title;
+      $('#viewSubtitle').textContent = v.subtitle;
+    }
+    renderStorage();
+    ({ junk: renderJunk, partial: renderPartial, personal: renderPersonal,
+       restore: renderRestore, hidden: renderHidden, apps: renderApps,
+       updates: renderUpdates, commands: renderCommands,
+       guide: renderGuide, log: renderLog })[state.view]();
+  }
+  translateDom(document.body);
+}
+function buildLangSelect() {
+  const select = $('#langSelect');
+  if (!select) return;
+  select.innerHTML = i18n.LANGS.map((l) =>
+    '<option value="' + l.code + '">' + esc(l.native) + '</option>').join('');
+  select.value = state.lang;
+  select.onchange = async () => {
+    const code = select.value;
+    try { localStorage.setItem('mintkeeper-lang', code); } catch { /* ignore */ }
+    await applyLang(code, true);
+    try { await window.sohaj.setLang(code); } catch { /* still applied */ }
   };
 }
 
@@ -2070,7 +2408,22 @@ async function init() {
   if (window.sohaj.onLiveChanged) {
     window.sohaj.onLiveChanged(onLiveChanged);
   }
+  buildLangSelect();
+  startI18nObserver();
+  // Saved language (settings file); localStorage only mirrors it for
+  // the screenshot hook. Default stays Bangla for existing users.
+  let savedLang = 'bn';
+  try {
+    const settings = await window.sohaj.getSettings();
+    if (settings && i18n.isLang(settings.lang)) savedLang = settings.lang;
+  } catch { /* default Bangla */ }
+  try {
+    const mirror = localStorage.getItem('mintkeeper-lang');
+    if (mirror && i18n.isLang(mirror)) savedLang = mirror;
+  } catch { /* ignore */ }
+  if (savedLang !== 'bn') await applyLang(savedLang, false);
   setView('personal');
+  translateDom(document.body);
 }
 
 document.addEventListener('DOMContentLoaded', init);

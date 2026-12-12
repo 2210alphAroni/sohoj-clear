@@ -64,7 +64,7 @@ body {
 }
 .brand-mark svg { width: 27px; height: 27px; }
 .brand-name { font-size: 22px; font-weight: 700; line-height: 1.2; letter-spacing: 0.01em; }
-.brand-sub { font-size: 13px; color: #a9cdbd; letter-spacing: 0.08em; text-transform: uppercase; }
+.brand-sub { font-size: 12.5px; color: #a9cdbd; letter-spacing: 0.02em; }
 
 .nav { display: flex; flex-direction: column; gap: 5px; }
 .nav button {
@@ -766,7 +766,7 @@ html[data-theme="dark"] .nav button.active svg { color: #8ff0c8; }
    No infinite repaint loops, no heavy shadows animating. One short
    fade when a page opens; instant button feedback via :active. */
 .live-dot { animation: none; box-shadow: none; }
-#view > .card, #view > .update-work-grid { animation: pageIn 0.16s ease-out; }
+#view.page-in > .card, #view.page-in > .update-work-grid { animation: pageIn 0.16s ease-out; }
 @keyframes pageIn {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
@@ -783,3 +783,37 @@ html[data-theme="dark"] .nav button.active svg { color: #8ff0c8; }
 }
 .stage-label { min-width: 0; }
 .stage-time { white-space: normal; text-align: right; max-width: 48%; }
+
+/* v1.3.1 UX fixes */
+.storage-reserved { opacity: 0.75; font-size: 0.92em; }
+.refreshing-note { display: inline-flex; align-items: center; gap: 8px; }
+
+/* ---------- language picker + multilingual ---------- */
+body {
+  font-family: "Hind Siliguri", "Noto Sans Bengali", "Noto Sans",
+    "Noto Sans CJK SC", "Noto Sans Devanagari", "Noto Naskh Arabic",
+    "Noto Nastaliq Urdu", "Segoe UI", system-ui, sans-serif;
+}
+.lang-select {
+  font: inherit; font-size: 14.5px; font-weight: 600;
+  color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 999px;
+  padding: 7px 12px; cursor: pointer; max-width: 168px;
+}
+.lang-select:hover { border-color: #b9d5c6; background: var(--teal-soft); }
+html[data-theme="dark"] .lang-select { background: #122b24; color: #e6f2ec; }
+html[data-theme="dark"] .lang-select:hover { border-color: #356550; }
+
+/* RTL (Arabic, Urdu): layout flips, code/paths/logs stay LTR. */
+html[dir="rtl"] .nav button,
+html[dir="rtl"] th, html[dir="rtl"] td { text-align: right; }
+html[dir="rtl"] .sidebar { box-shadow: -8px 0 32px rgba(11, 37, 48, 0.18); }
+html[dir="rtl"] .badge { margin-left: 0; margin-right: 6px; }
+html[dir="rtl"] .app-card-foot .badge,
+html[dir="rtl"] .cmd-head .badge { margin-right: 0; }
+html[dir="rtl"] .cmd-head .copy-btn { margin-left: 0; margin-right: auto; }
+html[dir="rtl"] .brand-sub { letter-spacing: 0; }
+.log-paths div, code, .cmd-example, .path {
+  direction: ltr; unicode-bidi: isolate; text-align: left;
+}
+.update-log, .apps-log { unicode-bidi: plaintext; }

@@ -145,3 +145,18 @@ test('symlinked hidden entry is not followed into its target', async (t) => {
   assert.equal(report.failed.length, 0);
   assert.equal(fs.existsSync(path.join(outside, 'precious.txt')), true);
 });
+
+test('scanHidden does not double count nested known caches', async (t) => {
+  const { home, put } = await fakeHome(t);
+  await put('.npm/_cacache/blob', 'x'.repeat(4000));
+  await put('.npm/logs/log.txt', 'y'.repeat(1000));
+  await put('.cache/a.bin', 'z'.repeat(500));
+  const result = await hidden.scanHidden(home);
+  const byRel = new Map(result.entries.map((e) => [e.rel, e]));
+  // .npm total includes the cache; totals count each byte once.
+  assert.equal(byRel.get('.npm').size, 5000);
+  assert.equal(byRel.get('.npm/_cacache').size, 4000);
+  assert.equal(result.totalSize, 5500);
+  assert.equal(result.safeSize, 4500);
+  assert.equal(result.unknownSize, 1000);
+});

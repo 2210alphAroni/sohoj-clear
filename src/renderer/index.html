@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>সহজ ক্লিয়ার — Sohoj Clear</title>
+<title>MintKeeper — Your Linux Mint, cared for.</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -12,8 +12,8 @@
     <div class="brand">
       <div class="brand-mark" id="brandIcon"></div>
       <div>
-        <div class="brand-name">সহজ ক্লিয়ার</div>
-        <div class="brand-sub">Sohoj Clear</div>
+        <div class="brand-name no-i18n">MintKeeper</div>
+        <div class="brand-sub no-i18n">Your Linux Mint, cared for.</div>
       </div>
     </div>
     <nav class="nav" id="nav"></nav>
@@ -30,6 +30,7 @@
         <p id="viewSubtitle" class="subtitle"></p>
       </div>
       <div class="topbar-actions">
+      <select class="lang-select no-i18n" id="langSelect" aria-label="Language / ভাষা"></select>
       <button class="theme-toggle" id="themeToggle" aria-label="ডার্ক বা লাইট মোড বদলাও"></button>
       <div class="live-pill" id="livePill" title="ফাইল বদলালে পাতা নিজে নিজে হালনাগাদ হয়">
         <span class="live-dot"></span>লাইভ
@@ -52,6 +53,8 @@
   </div>
 </div>
 
+<script src="format.js"></script>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

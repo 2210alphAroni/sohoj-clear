@@ -1,7 +1,7 @@
 {
   "name": "sohoj-clear",
-  "version": "1.3.0",
-  "description": "সহজ ক্লিয়ার (Sohoj Clear) — a safe, preview-first data-clearing, app-management and system-update app for Linux Mint. Bangla UI, real-time updates, hidden-file cleanup with locked system areas, dark/light mode, update time estimates, restore from Trash, one-click app install, no accounts, no telemetry, no data leaves the computer.",
+  "version": "1.4.0",
+  "description": "MintKeeper — Your Linux Mint, cared for. A safe, preview-first data-clearing, app-management and system-update app for Linux Mint in 12 languages. Real-time updates, hidden-file cleanup with locked system areas, dark/light mode, update time estimates, restore from Trash, one-click app install, no accounts, no telemetry, no data leaves the computer.",
   "main": "src/main.js",
   "author": "Md. Nabinur Islam Roni",
   "license": "MIT",
@@ -26,8 +26,8 @@
   },
   "build": {
     "appId": "com.roni.sohojclear",
-    "productName": "Sohoj Clear",
-    "artifactName": "SohojClear-${version}-linux-${arch}.${ext}",
+    "productName": "MintKeeper",
+    "artifactName": "MintKeeper-${version}-linux-${arch}.${ext}",
     "directories": {
       "output": "release"
     },
@@ -40,8 +40,8 @@
       "icon": "build/icon.png",
       "maintainer": "Md. Nabinur Islam Roni",
       "syncDesktopName": true,
-      "synopsis": "সহজ ক্লিয়ার — নিরাপদে ডেটা পরিষ্কার ও অ্যাপ সামলানোর অ্যাপ",
-      "description": "সহজ ক্লিয়ার (Sohoj Clear) — preview-first data clearing for Linux Mint with real-time interface updates: personal files, junk/cache, partial delete, restore from Trash, installed-apps list with safe uninstall, one-click curated app install (developer tools included), Mint system updates, Bangla command guide, full-disk guide. System files are never touched; no accounts, no telemetry, no data leaves the computer.",
+      "synopsis": "MintKeeper — Your Linux Mint, cared for.",
+      "description": "MintKeeper (formerly সহজ ক্লিয়ার / Sohoj Clear) — preview-first data clearing for Linux Mint in 12 languages with real-time interface updates: personal files, junk/cache, partial delete, restore from Trash, installed-apps list with safe uninstall, one-click curated app install (developer tools included), Mint system updates, command guide, full-disk guide. System files are never touched; no accounts, no telemetry, no data leaves the computer.",
       "target": [
         "AppImage",
         "deb"

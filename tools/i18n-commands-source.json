@@ -1,0 +1,1062 @@
+{
+ "categories": [
+  {
+   "id": "files",
+   "label": "ফাইল ও ফোল্ডার"
+  },
+  {
+   "id": "disk",
+   "label": "ডিস্ক ও জায়গা"
+  },
+  {
+   "id": "system",
+   "label": "সিস্টেম তথ্য"
+  },
+  {
+   "id": "process",
+   "label": "প্রসেস ও চলমান অ্যাপ"
+  },
+  {
+   "id": "network",
+   "label": "নেটওয়ার্ক ও ইন্টারনেট"
+  },
+  {
+   "id": "package",
+   "label": "অ্যাপ বসানো ও সরানো (apt/Flatpak)"
+  },
+  {
+   "id": "user",
+   "label": "ব্যবহারকারী ও অনুমতি"
+  },
+  {
+   "id": "text",
+   "label": "টেক্সট ও খোঁজা"
+  },
+  {
+   "id": "archive",
+   "label": "জিপ ও আর্কাইভ"
+  },
+  {
+   "id": "git",
+   "label": "Git"
+  },
+  {
+   "id": "docker",
+   "label": "Docker"
+  },
+  {
+   "id": "service",
+   "label": "সার্ভিস ও লগ"
+  },
+  {
+   "id": "hardware",
+   "label": "হার্ডওয়্যার"
+  },
+  {
+   "id": "shortcuts",
+   "label": "কীবোর্ড শর্টকাট ও টিপস"
+  }
+ ],
+ "entries": [
+  {
+   "command": "ls",
+   "meaning": "এই ফোল্ডারে কী কী ফাইল ও ফোল্ডার আছে তা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "ls -la",
+   "meaning": "লুকানো ফাইলসহ সব ফাইলের বিস্তারিত তালিকা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "cd",
+   "meaning": "অন্য একটি ফোল্ডারের ভেতরে ঢোকে।",
+   "warning": null
+  },
+  {
+   "command": "cd ..",
+   "meaning": "এক ধাপ উপরের ফোল্ডারে ফিরে যায়।",
+   "warning": null
+  },
+  {
+   "command": "cd ~",
+   "meaning": "সোজা নিজের হোম ফোল্ডারে ফিরে যায়।",
+   "warning": null
+  },
+  {
+   "command": "pwd",
+   "meaning": "এখন কোন ফোল্ডারে আছেন তার পুরো ঠিকানা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "mkdir",
+   "meaning": "নতুন একটি ফোল্ডার তৈরি করে।",
+   "warning": null
+  },
+  {
+   "command": "mkdir -p",
+   "meaning": "একসাথে ভেতরে ভেতরে অনেকগুলো ফোল্ডার তৈরি করে।",
+   "warning": null
+  },
+  {
+   "command": "touch",
+   "meaning": "খালি একটি নতুন ফাইল তৈরি করে।",
+   "warning": null
+  },
+  {
+   "command": "cp",
+   "meaning": "একটি ফাইলের কপি অন্য জায়গায় রাখে।",
+   "warning": null
+  },
+  {
+   "command": "cp -r",
+   "meaning": "ভেতরের সবকিছুসহ পুরো ফোল্ডার কপি করে।",
+   "warning": null
+  },
+  {
+   "command": "mv",
+   "meaning": "ফাইল সরায় অথবা ফাইলের নাম বদলে দেয়।",
+   "warning": null
+  },
+  {
+   "command": "rm",
+   "meaning": "একটি ফাইল চিরদিনের জন্য মুছে ফেলে।",
+   "warning": "ট্র্যাশে যাবে না, ফাইলটি একেবারে মুছে যাবে এবং ফেরত আনা কঠিন।"
+  },
+  {
+   "command": "rm -rf",
+   "meaning": "ভেতরের সবকিছুসহ পুরো ফোল্ডার জোর করে মুছে ফেলে।",
+   "warning": "ভুল ফোল্ডারে দিলে অনেক ফাইল একসাথে চিরদিনের জন্য মুছে যাবে, তাই পথ ভালো করে দেখে নিন।"
+  },
+  {
+   "command": "rmdir",
+   "meaning": "শুধু খালি ফোল্ডার মুছে ফেলে।",
+   "warning": null
+  },
+  {
+   "command": "cat",
+   "meaning": "ফাইলের ভেতরের লেখা টার্মিনালে দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "less",
+   "meaning": "বড় ফাইল পাতা উল্টে ধীরে ধীরে পড়তে দেয়, q চাপলে বের হয়।",
+   "warning": null
+  },
+  {
+   "command": "head",
+   "meaning": "ফাইলের প্রথম দিকের লাইনগুলো দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "tail",
+   "meaning": "ফাইলের শেষ দিকের লাইনগুলো দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "tail -f",
+   "meaning": "লগ ফাইলে নতুন লাইন এলেই সাথে সাথে দেখাতে থাকে।",
+   "warning": null
+  },
+  {
+   "command": "nano",
+   "meaning": "টার্মিনালের ভেতরেই সহজে ফাইল লেখা ও বদলানোর এডিটর খোলে।",
+   "warning": null
+  },
+  {
+   "command": "xdg-open",
+   "meaning": "ফাইল বা ফোল্ডার তার আসল অ্যাপ দিয়ে খোলে।",
+   "warning": null
+  },
+  {
+   "command": "find",
+   "meaning": "নাম বা ধরন ধরে ফোল্ডারের ভেতরে ফাইল খুঁজে বের করে।",
+   "warning": null
+  },
+  {
+   "command": "locate",
+   "meaning": "আগে তৈরি তালিকা থেকে দ্রুত ফাইলের ঠিকানা খুঁজে দেয়।",
+   "warning": null
+  },
+  {
+   "command": "tree",
+   "meaning": "ফোল্ডার ও ফাইলের গঠন গাছের মতো সাজিয়ে দেখায়, প্রয়োজনে আগে বসাতে হতে পারে।",
+   "warning": null
+  },
+  {
+   "command": "du -h",
+   "meaning": "কোন ফোল্ডার কত জায়গা নিয়েছে তা সহজ মাপে দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "du -sh",
+   "meaning": "একটি ফোল্ডারের মোট আকার এক লাইনে দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "file",
+   "meaning": "ফাইলটি আসলে কী ধরনের তা বলে দেয়।",
+   "warning": null
+  },
+  {
+   "command": "stat",
+   "meaning": "ফাইলের আকার, তারিখসহ বিস্তারিত তথ্য দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "ln -s",
+   "meaning": "ফাইল বা ফোল্ডারের শর্টকাট লিংক তৈরি করে।",
+   "warning": null
+  },
+  {
+   "command": "echo",
+   "meaning": "লেখা টার্মিনালে ছাপায় বা ফাইলে লিখতে সাহায্য করে।",
+   "warning": null
+  },
+  {
+   "command": "clear",
+   "meaning": "টার্মিনালের পর্দা পরিষ্কার করে ফেলে।",
+   "warning": null
+  },
+  {
+   "command": "history",
+   "meaning": "আগে দেওয়া কমান্ডগুলোর তালিকা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "man",
+   "meaning": "কোনো কমান্ডের পুরো নির্দেশিকা বই খুলে দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "--help",
+   "meaning": "কমান্ডের পরে দিলে সেই কমান্ডের ছোট সাহায্য দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "which",
+   "meaning": "কমান্ডের প্রোগ্রামটি কম্পিউটারের কোথায় আছে তা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "alias",
+   "meaning": "লম্বা কমান্ডের ছোট ডাকনাম তৈরি করে।",
+   "warning": null
+  },
+  {
+   "command": "df -h",
+   "meaning": "কোন ডিস্কে কত জায়গা খালি ও ভরা তা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "lsblk",
+   "meaning": "হার্ডডিস্ক, পেনড্রাইভ ও তাদের ভাগগুলো তালিকা করে দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "blkid",
+   "meaning": "ডিস্কের ভাগগুলোর পরিচয় নম্বর ও ধরন দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "mount",
+   "meaning": "পেনড্রাইভ বা ডিস্কের ভাগকে ফোল্ডারের সাথে যুক্ত করে ব্যবহারের জন্য।",
+   "warning": null
+  },
+  {
+   "command": "umount",
+   "meaning": "যুক্ত করা ডিস্ক বা পেনড্রাইভ নিরাপদে খুলে নেয়।",
+   "warning": null
+  },
+  {
+   "command": "fdisk -l",
+   "meaning": "সব ডিস্ক ও তাদের ভাগের বিস্তারিত তালিকা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "mkfs",
+   "meaning": "ডিস্কের ভাগ ফরম্যাট করে নতুন ফাইল ব্যবস্থা তৈরি করে।",
+   "warning": "ফরম্যাট করলে ওই ভাগের সব ফাইল মুছে যাবে, ভুল ডিস্ক বাছলে বড় ক্ষতি হবে।"
+  },
+  {
+   "command": "dd",
+   "meaning": "ডিস্ক বা ফাইলের হুবহু কপি অন্য ডিস্কে লেখে, যেমন বুটেবল পেনড্রাইভ বানাতে।",
+   "warning": "ভুল ডিস্কে লিখলে সেই ডিস্কের সব তথ্য মুছে যাবে, তাই of= এর ঠিকানা বারবার যাচাই করুন।"
+  },
+  {
+   "command": "fsck",
+   "meaning": "ডিস্কের ফাইল ব্যবস্থায় ভুল আছে কিনা যাচাই ও মেরামত করে।",
+   "warning": "চলমান সিস্টেম ডিস্কে চালাবেন না, আগে ডিস্ক খুলে নিয়ে তারপর যাচাই করুন।"
+  },
+  {
+   "command": "sync",
+   "meaning": "মেমোরিতে আটকে থাকা লেখা ডিস্কে লিখে শেষ করে।",
+   "warning": null
+  },
+  {
+   "command": "uname -a",
+   "meaning": "কার্নেলসহ সিস্টেমের মূল তথ্য এক লাইনে দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "cat /etc/os-release",
+   "meaning": "কোন লিনাক্স ও কোন সংস্করণ চলছে তা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "hostname",
+   "meaning": "এই কম্পিউটারের নাম দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "uptime",
+   "meaning": "কম্পিউটার কতক্ষণ ধরে চালু আছে তা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "date",
+   "meaning": "আজকের তারিখ ও এখনকার সময় দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "cal",
+   "meaning": "এই মাসের ক্যালেন্ডার টার্মিনালে দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "whoami",
+   "meaning": "এখন কোন ব্যবহারকারী হিসেবে আছেন তা বলে।",
+   "warning": null
+  },
+  {
+   "command": "id",
+   "meaning": "ব্যবহারকারীর নম্বর ও তিনি কোন কোন দলে আছেন তা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "env",
+   "meaning": "সিস্টেমের পরিবেশের সব সেটিংসের তালিকা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "export",
+   "meaning": "একটি সেটিংসের মান সব প্রোগ্রামের জন্য ঠিক করে দেয়।",
+   "warning": null
+  },
+  {
+   "command": "free -h",
+   "meaning": "র‍্যাম কতটুকু ব্যবহৃত ও কতটুকু খালি তা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "dmesg",
+   "meaning": "কার্নেলের বার্তা দেখায়, হার্ডওয়্যারের সমস্যা খুঁজতে কাজে লাগে।",
+   "warning": null
+  },
+  {
+   "command": "inxi",
+   "meaning": "মিন্টে থাকা এই কমান্ড পুরো কম্পিউটারের তথ্য সুন্দর করে দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "fastfetch",
+   "meaning": "লোগোসহ সিস্টেমের তথ্য সাজিয়ে দেখায়, প্রয়োজনে আগে বসাতে হতে পারে।",
+   "warning": null
+  },
+  {
+   "command": "mintupdate-cli list",
+   "meaning": "মিন্টে কোন কোন আপডেট অপেক্ষা করছে তার তালিকা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "mintupdate-cli upgrade",
+   "meaning": "মিন্টের অপেক্ষমাণ আপডেটগুলো বসিয়ে দেয়।",
+   "warning": null
+  },
+  {
+   "command": "timeshift --list",
+   "meaning": "টাইমশিফটে নেওয়া সিস্টেম ব্যাকআপের তালিকা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "reboot",
+   "meaning": "কম্পিউটার বন্ধ হয়ে আবার চালু হয়।",
+   "warning": "সংরক্ষণ না করা কাজ হারিয়ে যাবে, তাই আগে সব কাজ সংরক্ষণ করুন।"
+  },
+  {
+   "command": "shutdown",
+   "meaning": "নির্দিষ্ট সময়ে বা এখনই কম্পিউটার বন্ধ করে।",
+   "warning": "সংরক্ষণ না করা কাজ হারিয়ে যাবে, তাই আগে সব কাজ সংরক্ষণ করুন।"
+  },
+  {
+   "command": "systemctl suspend",
+   "meaning": "কম্পিউটারকে ঘুম পাড়িয়ে রাখে, কাজ যেমন ছিল তেমনই থাকে।",
+   "warning": null
+  },
+  {
+   "command": "ps aux",
+   "meaning": "চলমান সব প্রোগ্রামের তালিকা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "top",
+   "meaning": "কোন প্রোগ্রাম কত সিপিইউ ও র‍্যাম খাচ্ছে তা সরাসরি দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "htop",
+   "meaning": "top-এর রঙিন ও সহজ রূপ, প্রয়োজনে আগে বসাতে হতে পারে।",
+   "warning": null
+  },
+  {
+   "command": "kill",
+   "meaning": "নম্বর ধরে একটি চলমান প্রোগ্রাম বন্ধ করে।",
+   "warning": null
+  },
+  {
+   "command": "kill -9",
+   "meaning": "আটকে যাওয়া প্রোগ্রামকে জোর করে সাথে সাথে বন্ধ করে।",
+   "warning": "ওই প্রোগ্রামের সংরক্ষণ না করা কাজ হারিয়ে যাবে, সাধারণ kill আগে চেষ্টা করুন।"
+  },
+  {
+   "command": "killall",
+   "meaning": "নাম ধরে ওই নামের সব চলমান প্রোগ্রাম বন্ধ করে।",
+   "warning": "ওই নামের সব জানালা একসাথে বন্ধ হয়ে যাবে, সংরক্ষণ না করা কাজ হারাতে পারে।"
+  },
+  {
+   "command": "pkill",
+   "meaning": "নামের অংশ মিললেই সেই প্রোগ্রাম বন্ধ করে দেয়।",
+   "warning": null
+  },
+  {
+   "command": "jobs",
+   "meaning": "টার্মিনালের পেছনে চলমান কাজগুলোর তালিকা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "bg",
+   "meaning": "থামানো কাজকে পেছনে চালু করে দেয়।",
+   "warning": null
+  },
+  {
+   "command": "fg",
+   "meaning": "পেছনের কাজকে সামনে এনে দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "nohup",
+   "meaning": "টার্মিনাল বন্ধ করলেও প্রোগ্রাম চলতে থাকে।",
+   "warning": null
+  },
+  {
+   "command": "pstree",
+   "meaning": "কোন প্রোগ্রাম থেকে কোন প্রোগ্রাম চালু হয়েছে তা গাছের মতো দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "ping",
+   "meaning": "কোনো ওয়েবসাইট বা কম্পিউটারে পৌঁছানো যাচ্ছে কিনা যাচাই করে।",
+   "warning": null
+  },
+  {
+   "command": "ip a",
+   "meaning": "নেটওয়ার্ক কার্ড ও আইপি ঠিকানাগুলো দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "ip route",
+   "meaning": "ইন্টারনেট কোন পথে যাচ্ছে ও রাউটারের ঠিকানা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "hostname -I",
+   "meaning": "এই কম্পিউটারের আইপি ঠিকানা এক লাইনে দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "ss -tuln",
+   "meaning": "কোন কোন পোর্ট খোলা আছে ও শুনছে তা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "curl",
+   "meaning": "ওয়েবসাইট থেকে তথ্য এনে টার্মিনালে দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "wget",
+   "meaning": "ইন্টারনেট থেকে ফাইল ডাউনলোড করে।",
+   "warning": null
+  },
+  {
+   "command": "ssh",
+   "meaning": "অন্য কম্পিউটারে নিরাপদে ঢুকে সেখানে কমান্ড চালায়।",
+   "warning": null
+  },
+  {
+   "command": "scp",
+   "meaning": "নিরাপদ পথে অন্য কম্পিউটারে ফাইল পাঠায় বা আনে।",
+   "warning": null
+  },
+  {
+   "command": "rsync",
+   "meaning": "শুধু বদলানো অংশ পাঠিয়ে দুই জায়গার ফাইল একরকম রাখে।",
+   "warning": null
+  },
+  {
+   "command": "nmcli",
+   "meaning": "টার্মিনাল থেকে ওয়াইফাই ও নেটওয়ার্ক সংযোগ দেখা ও বদলানো যায়।",
+   "warning": null
+  },
+  {
+   "command": "dig",
+   "meaning": "ওয়েবসাইটের নামের পেছনের আইপি ঠিকানা খুঁজে দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "nslookup",
+   "meaning": "ওয়েবসাইটের নাম থেকে আইপি ঠিকানা বের করে।",
+   "warning": null
+  },
+  {
+   "command": "traceroute",
+   "meaning": "তথ্য কোন কোন পথ ঘুরে গন্তব্যে যাচ্ছে তা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "ufw status",
+   "meaning": "ফায়ারওয়াল চালু আছে কিনা ও তার নিয়মগুলো দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "ifconfig",
+   "meaning": "পুরনো কমান্ডে নেটওয়ার্কের ঠিকানা দেখায়, এখন ip a ব্যবহার করাই ভালো।",
+   "warning": null
+  },
+  {
+   "command": "apt update",
+   "meaning": "অ্যাপের দোকানের তালিকা নতুন করে আনে, কিছু বসায় না।",
+   "warning": null
+  },
+  {
+   "command": "apt upgrade",
+   "meaning": "বসানো অ্যাপগুলোর নতুন সংস্করণ বসিয়ে দেয়।",
+   "warning": null
+  },
+  {
+   "command": "apt install",
+   "meaning": "নতুন অ্যাপ বসায়।",
+   "warning": null
+  },
+  {
+   "command": "apt remove",
+   "meaning": "অ্যাপ সরিয়ে দেয়, তবে তার সেটিংস থেকে যায়।",
+   "warning": null
+  },
+  {
+   "command": "apt purge",
+   "meaning": "অ্যাপ ও তার সব সেটিংস একসাথে মুছে ফেলে।",
+   "warning": "অ্যাপের সেটিংসও মুছে যাবে, পরে আবার বসালে সব নতুন করে সাজাতে হবে।"
+  },
+  {
+   "command": "apt autoremove",
+   "meaning": "আর দরকার নেই এমন বাড়তি প্যাকেজ সরিয়ে জায়গা খালি করে।",
+   "warning": "তালিকাটি দেখে নিন, দরকারি কিছু সরানোর কথা থাকলে থামুন।"
+  },
+  {
+   "command": "apt search",
+   "meaning": "নাম বা শব্দ দিয়ে অ্যাপ খুঁজে দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "apt show",
+   "meaning": "একটি অ্যাপ সম্পর্কে বিস্তারিত তথ্য দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "apt list --upgradable",
+   "meaning": "কোন কোন অ্যাপের নতুন সংস্করণ এসেছে তা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "dpkg -l",
+   "meaning": "বসানো সব প্যাকেজের তালিকা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "dpkg -i",
+   "meaning": "ডাউনলোড করা .deb ফাইল থেকে অ্যাপ বসায়।",
+   "warning": null
+  },
+  {
+   "command": "flatpak install",
+   "meaning": "ফ্ল্যাটপ্যাক থেকে অ্যাপ বসায়।",
+   "warning": null
+  },
+  {
+   "command": "flatpak list",
+   "meaning": "বসানো ফ্ল্যাটপ্যাক অ্যাপগুলোর তালিকা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "flatpak uninstall",
+   "meaning": "ফ্ল্যাটপ্যাক অ্যাপ সরিয়ে দেয়।",
+   "warning": null
+  },
+  {
+   "command": "flatpak update",
+   "meaning": "ফ্ল্যাটপ্যাক অ্যাপগুলো নতুন সংস্করণে আপডেট করে।",
+   "warning": null
+  },
+  {
+   "command": "snap list",
+   "meaning": "স্ন্যাপ পদ্ধতিতে বসানো অ্যাপের তালিকা দেখায়, মিন্টে সাধারণত স্ন্যাপ বন্ধ থাকে।",
+   "warning": null
+  },
+  {
+   "command": "add-apt-repository",
+   "meaning": "বাইরের নতুন অ্যাপের উৎস সিস্টেমে যোগ করে।",
+   "warning": "বাইরের উৎস বিশ্বাসযোগ্য না হলে খারাপ অ্যাপ ঢুকতে পারে, তাই উৎস যাচাই করে যোগ করুন।"
+  },
+  {
+   "command": "sudo",
+   "meaning": "কমান্ডের আগে দিলে সেটি মালিকের ক্ষমতায় চলে, পাসওয়ার্ড চায়।",
+   "warning": "মালিকের ক্ষমতায় ভুল কমান্ড সিস্টেম নষ্ট করতে পারে, তাই বুঝে তারপর ব্যবহার করুন।"
+  },
+  {
+   "command": "su",
+   "meaning": "অন্য ব্যবহারকারী বা মালিক হিসেবে ঢোকে।",
+   "warning": null
+  },
+  {
+   "command": "passwd",
+   "meaning": "নিজের পাসওয়ার্ড বদলে দেয়।",
+   "warning": null
+  },
+  {
+   "command": "useradd",
+   "meaning": "কম্পিউটারে নতুন ব্যবহারকারী তৈরি করে।",
+   "warning": null
+  },
+  {
+   "command": "usermod",
+   "meaning": "ব্যবহারকারীর দল বা তথ্য বদলে দেয়।",
+   "warning": null
+  },
+  {
+   "command": "userdel",
+   "meaning": "একজন ব্যবহারকারীকে কম্পিউটার থেকে মুছে ফেলে।",
+   "warning": "-r দিলে ওই ব্যবহারকারীর হোম ফোল্ডারের সব ফাইলও মুছে যাবে।"
+  },
+  {
+   "command": "groups",
+   "meaning": "আপনি কোন কোন দলের সদস্য তা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "chmod",
+   "meaning": "ফাইল কে পড়তে, লিখতে বা চালাতে পারবে তা ঠিক করে।",
+   "warning": null
+  },
+  {
+   "command": "chmod +x",
+   "meaning": "ফাইলটিকে চালানোর অনুমতি দেয়, যেমন স্ক্রিপ্ট চালাতে লাগে।",
+   "warning": null
+  },
+  {
+   "command": "chmod 777",
+   "meaning": "সবাইকে ফাইলের সব অনুমতি দিয়ে দেয়।",
+   "warning": "সবাই পড়তে, লিখতে ও চালাতে পারবে বলে নিরাপত্তা ঝুঁকি বাড়ে, দরকার ছাড়া দেবেন না।"
+  },
+  {
+   "command": "chown",
+   "meaning": "ফাইলের মালিক বদলে দেয়।",
+   "warning": "সিস্টেম ফাইলের মালিক বদলালে সিস্টেম ভাঙতে পারে, শুধু নিজের ফাইলে ব্যবহার করুন।"
+  },
+  {
+   "command": "ls -l",
+   "meaning": "ফাইলের মালিক ও অনুমতিসহ বিস্তারিত তালিকা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "grep",
+   "meaning": "ফাইলের ভেতরে শব্দ খুঁজে সেই লাইনগুলো দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "grep -r",
+   "meaning": "ফোল্ডারের সব ফাইলের ভেতরে শব্দ খোঁজে।",
+   "warning": null
+  },
+  {
+   "command": "sed",
+   "meaning": "লেখার ভেতরে শব্দ খুঁজে বদলে দেয়।",
+   "warning": null
+  },
+  {
+   "command": "awk",
+   "meaning": "লেখার কলাম ধরে হিসাব ও বাছাই করে।",
+   "warning": null
+  },
+  {
+   "command": "sort",
+   "meaning": "লাইনগুলোকে বর্ণ বা সংখ্যার ক্রমে সাজায়।",
+   "warning": null
+  },
+  {
+   "command": "wc",
+   "meaning": "ফাইলে কত লাইন, শব্দ ও অক্ষর আছে তা গুনে দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "cut",
+   "meaning": "প্রতি লাইন থেকে নির্দিষ্ট অংশ কেটে দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "tr",
+   "meaning": "লেখার অক্ষর বদলে দেয়, যেমন ছোট হাতের লেখা বড় করে।",
+   "warning": null
+  },
+  {
+   "command": "diff",
+   "meaning": "দুটি ফাইলের মধ্যে কোথায় পার্থক্য তা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "tee",
+   "meaning": "লেখা পর্দায়ও দেখায় আবার ফাইলেও লিখে রাখে।",
+   "warning": null
+  },
+  {
+   "command": ">",
+   "meaning": "কমান্ডের ফলাফল ফাইলে লিখে রাখে, আগের লেখা মুছে যায়।",
+   "warning": null
+  },
+  {
+   "command": ">>",
+   "meaning": "কমান্ডের ফলাফল ফাইলের শেষে যোগ করে লেখে।",
+   "warning": null
+  },
+  {
+   "command": "|",
+   "meaning": "এক কমান্ডের ফলাফল পরের কমান্ডকে দিয়ে কাজ করায়।",
+   "warning": null
+  },
+  {
+   "command": "tar -czf",
+   "meaning": "ফোল্ডারকে ছোট করে .tar.gz ফাইলে গুছিয়ে রাখে।",
+   "warning": null
+  },
+  {
+   "command": "tar -xzf",
+   "meaning": ".tar.gz ফাইল খুলে ভেতরের ফাইল বের করে।",
+   "warning": null
+  },
+  {
+   "command": "tar -tf",
+   "meaning": "না খুলেই আর্কাইভের ভেতরে কী আছে তা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "zip",
+   "meaning": "ফাইলগুলোকে .zip ফাইলে গুছিয়ে ছোট করে।",
+   "warning": null
+  },
+  {
+   "command": "unzip",
+   "meaning": ".zip ফাইল খুলে ভেতরের ফাইল বের করে।",
+   "warning": null
+  },
+  {
+   "command": "gzip",
+   "meaning": "একটি ফাইলকে ছোট করে .gz বানায়।",
+   "warning": null
+  },
+  {
+   "command": "gunzip",
+   "meaning": ".gz ফাইল খুলে আগের ফাইল ফিরিয়ে আনে।",
+   "warning": null
+  },
+  {
+   "command": "git init",
+   "meaning": "এই ফোল্ডারে গিটের ইতিহাস রাখা শুরু করে।",
+   "warning": null
+  },
+  {
+   "command": "git clone",
+   "meaning": "ইন্টারনেট থেকে পুরো প্রজেক্ট নামিয়ে আনে।",
+   "warning": null
+  },
+  {
+   "command": "git status",
+   "meaning": "কোন ফাইল বদলেছে ও কী অবস্থায় আছে তা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "git add",
+   "meaning": "বদলানো ফাইল পরের সংরক্ষণের জন্য তৈরি করে রাখে।",
+   "warning": null
+  },
+  {
+   "command": "git commit",
+   "meaning": "তৈরি রাখা বদলগুলো বার্তাসহ ইতিহাসে সংরক্ষণ করে।",
+   "warning": null
+  },
+  {
+   "command": "git push",
+   "meaning": "নিজের সংরক্ষিত কাজ ইন্টারনেটের গিটহাবে পাঠায়।",
+   "warning": null
+  },
+  {
+   "command": "git pull",
+   "meaning": "গিটহাবের নতুন কাজ নামিয়ে নিজের সাথে মেলায়।",
+   "warning": null
+  },
+  {
+   "command": "git branch",
+   "meaning": "কাজের শাখাগুলোর তালিকা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "git switch",
+   "meaning": "অন্য শাখায় গিয়ে সেখানে কাজ করে।",
+   "warning": null
+  },
+  {
+   "command": "git merge",
+   "meaning": "অন্য শাখার কাজ এই শাখায় মিলিয়ে দেয়।",
+   "warning": null
+  },
+  {
+   "command": "git log",
+   "meaning": "আগের সব সংরক্ষণের ইতিহাস দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "git diff",
+   "meaning": "ফাইলে ঠিক কী বদল হয়েছে তা লাইন ধরে দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "git stash",
+   "meaning": "অর্ধেক কাজ সরিয়ে রেখে ফোল্ডার পরিষ্কার করে দেয়।",
+   "warning": null
+  },
+  {
+   "command": "git remote -v",
+   "meaning": "প্রজেক্টটি ইন্টারনেটের কোন ঠিকানার সাথে যুক্ত তা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "git config",
+   "meaning": "গিটে নিজের নাম ও ইমেইলসহ সেটিংস ঠিক করে।",
+   "warning": null
+  },
+  {
+   "command": "docker ps",
+   "meaning": "চলমান ডকার কনটেইনারগুলোর তালিকা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "docker images",
+   "meaning": "নামানো ডকার ইমেজগুলোর তালিকা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "docker run",
+   "meaning": "ইমেজ থেকে নতুন কনটেইনার চালু করে।",
+   "warning": null
+  },
+  {
+   "command": "docker build",
+   "meaning": "ডকারফাইল থেকে নিজের ইমেজ তৈরি করে।",
+   "warning": null
+  },
+  {
+   "command": "docker stop",
+   "meaning": "চলমান কনটেইনার বন্ধ করে।",
+   "warning": null
+  },
+  {
+   "command": "docker rm",
+   "meaning": "বন্ধ কনটেইনার মুছে ফেলে।",
+   "warning": "কনটেইনারের ভেতরের সংরক্ষণ না করা তথ্য হারিয়ে যাবে।"
+  },
+  {
+   "command": "docker rmi",
+   "meaning": "ডকার ইমেজ মুছে ফেলে।",
+   "warning": "ইমেজটি আবার লাগলে নতুন করে নামাতে বা বানাতে হবে।"
+  },
+  {
+   "command": "docker logs",
+   "meaning": "কনটেইনারের ভেতরের অ্যাপের লগ দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "docker exec",
+   "meaning": "চলমান কনটেইনারের ভেতরে ঢুকে কমান্ড চালায়।",
+   "warning": null
+  },
+  {
+   "command": "docker compose up",
+   "meaning": "কম্পোজ ফাইলের সব সার্ভিস একসাথে চালু করে।",
+   "warning": null
+  },
+  {
+   "command": "docker compose down",
+   "meaning": "কম্পোজের সব সার্ভিস বন্ধ করে সরিয়ে দেয়।",
+   "warning": null
+  },
+  {
+   "command": "docker system prune",
+   "meaning": "ব্যবহার না হওয়া কনটেইনার, ইমেজ ও জঞ্জাল মুছে জায়গা খালি করে।",
+   "warning": "ব্যবহার না হওয়া সব ইমেজ মুছে যাবে, পরে লাগলে আবার নামাতে হবে।"
+  },
+  {
+   "command": "systemctl status",
+   "meaning": "একটি সার্ভিস চলছে কিনা ও তার অবস্থা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "systemctl start",
+   "meaning": "একটি সার্ভিস এখনই চালু করে।",
+   "warning": null
+  },
+  {
+   "command": "systemctl stop",
+   "meaning": "চলমান সার্ভিস বন্ধ করে।",
+   "warning": null
+  },
+  {
+   "command": "systemctl restart",
+   "meaning": "সার্ভিস বন্ধ করে আবার চালু করে।",
+   "warning": null
+  },
+  {
+   "command": "systemctl enable",
+   "meaning": "কম্পিউটার চালু হলেই সার্ভিসটি নিজে থেকে চালু হবে।",
+   "warning": null
+  },
+  {
+   "command": "systemctl disable",
+   "meaning": "কম্পিউটার চালুর সময় সার্ভিসটি আর নিজে থেকে চালু হবে না।",
+   "warning": null
+  },
+  {
+   "command": "journalctl",
+   "meaning": "সিস্টেমের সব লগ বার্তা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "journalctl -f",
+   "meaning": "নতুন লগ বার্তা এলেই সাথে সাথে দেখাতে থাকে।",
+   "warning": null
+  },
+  {
+   "command": "journalctl -u",
+   "meaning": "শুধু একটি নির্দিষ্ট সার্ভিসের লগ দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "lscpu",
+   "meaning": "প্রসেসরের মডেল ও কোরের তথ্য দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "lsusb",
+   "meaning": "ইউএসবিতে যুক্ত জিনিসগুলোর তালিকা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "lspci",
+   "meaning": "মাদারবোর্ডে যুক্ত যন্ত্রাংশের তালিকা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "sensors",
+   "meaning": "প্রসেসরের তাপমাত্রা দেখায়, প্রয়োজনে lm-sensors বসাতে হতে পারে।",
+   "warning": null
+  },
+  {
+   "command": "nvidia-smi",
+   "meaning": "এনভিডিয়া গ্রাফিক্স কার্ডের অবস্থা ও তাপমাত্রা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "rfkill",
+   "meaning": "ওয়াইফাই ও ব্লুটুথ বন্ধ বা চালু আছে কিনা দেখায়।",
+   "warning": null
+  },
+  {
+   "command": "Ctrl+Alt+T",
+   "meaning": "টার্মিনাল খোলে।",
+   "warning": null
+  },
+  {
+   "command": "Ctrl+C",
+   "meaning": "চলমান কমান্ড মাঝপথে থামিয়ে দেয়।",
+   "warning": null
+  },
+  {
+   "command": "Ctrl+Z",
+   "meaning": "চলমান কাজ সাময়িক থামিয়ে পেছনে রাখে।",
+   "warning": null
+  },
+  {
+   "command": "Ctrl+D",
+   "meaning": "টার্মিনাল বা চলমান প্রোগ্রাম থেকে বের হয়ে আসে।",
+   "warning": null
+  },
+  {
+   "command": "Ctrl+L",
+   "meaning": "টার্মিনালের পর্দা পরিষ্কার করে।",
+   "warning": null
+  },
+  {
+   "command": "Tab",
+   "meaning": "অর্ধেক লেখা কমান্ড বা ফাইলের নাম নিজে থেকে পূরণ করে।",
+   "warning": null
+  },
+  {
+   "command": "↑",
+   "meaning": "উপরের তীর চাপলে আগের কমান্ড আবার আসে।",
+   "warning": null
+  },
+  {
+   "command": "Ctrl+R",
+   "meaning": "আগের কমান্ড শব্দ লিখে খুঁজে আনে।",
+   "warning": null
+  },
+  {
+   "command": "Super",
+   "meaning": "মিন্টের প্রধান মেনু খোলে, অ্যাপ খুঁজতেও কাজে লাগে।",
+   "warning": null
+  },
+  {
+   "command": "Alt+Tab",
+   "meaning": "খোলা জানালাগুলোর মধ্যে বদল করে।",
+   "warning": null
+  },
+  {
+   "command": "Ctrl+Shift+V",
+   "meaning": "টার্মিনালে কপি করা লেখা বসায়।",
+   "warning": null
+  },
+  {
+   "command": "PrtSc",
+   "meaning": "পুরো পর্দার ছবি তোলে, Shift সহ চাপলে অংশ বেছে তোলা যায়।",
+   "warning": null
+  },
+  {
+   "command": "Ctrl+Alt+Esc",
+   "meaning": "সিনামন ডেস্কটপ আটকে গেলে তা আবার চালু করে।",
+   "warning": null
+  },
+  {
+   "command": "Alt+F2",
+   "meaning": "ছোট বাক্সে কমান্ড লিখে সরাসরি চালানোর সুযোগ দেয়।",
+   "warning": null
+  }
+ ]
+}

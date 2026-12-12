@@ -87,6 +87,36 @@ test('every entry has a name and a Bangla description', () => {
   }
 });
 
+test('i18n completeness: every Bangla field has an English counterpart', () => {
+  const assertEnglish = (value, what) => {
+    assert.ok(
+      typeof value === 'string' && value.trim().length > 0,
+      `${what} is missing or empty`,
+    );
+    assert.doesNotMatch(value, BENGALI, `${what} contains Bangla script: ${value}`);
+  };
+  for (const category of CATEGORIES) {
+    assert.match(category.label, BENGALI, `category ${category.id} label is not Bangla`);
+    assertEnglish(category.labelEn, `category ${category.id} labelEn`);
+  }
+  for (const entry of CATALOG) {
+    assert.match(
+      entry.description,
+      BENGALI,
+      `${entry.id} description is not Bangla: ${entry.description}`,
+    );
+    assertEnglish(entry.descriptionEn, `${entry.id} descriptionEn`);
+    if (entry.note !== undefined) {
+      assert.match(entry.note, BENGALI, `${entry.id} note is not Bangla: ${entry.note}`);
+      assertEnglish(entry.noteEn, `${entry.id} noteEn (note present, noteEn required)`);
+    }
+    if (entry.noteEn !== undefined) {
+      assert.ok(entry.note !== undefined, `${entry.id} has noteEn but no note`);
+      assertEnglish(entry.noteEn, `${entry.id} noteEn`);
+    }
+  }
+});
+
 test('package names are valid for their source', () => {
   for (const entry of CATALOG) {
     if (entry.source === 'apt') {

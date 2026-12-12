@@ -1,6 +1,6 @@
 'use strict';
 /**
- * সহজ ক্লিয়ার (Sohoj Clear) — safety core.
+ * MintKeeper (MintKeeper) — safety core.
  *
  * Pure logic with no Electron imports, so it can be unit-tested with
  * node:test. Every deletion in the app goes through these checks in the
@@ -91,7 +91,7 @@ function checkProtected(target, opts) {
     if (isSameOrUnder(resolved, dir) || isAncestorOf(resolved, dir)) {
       return {
         protected: true,
-        reason: 'এটি সিস্টেমের ফোল্ডার। সহজ ক্লিয়ার সিস্টেমের ফাইল মোছে না।',
+        reason: 'এটি সিস্টেমের ফোল্ডার। MintKeeper সিস্টেমের ফাইল মোছে না।',
       };
     }
   }
@@ -108,7 +108,7 @@ function checkProtected(target, opts) {
     if (relToHome === rel || relToHome.startsWith(rel + '/')) {
       return {
         protected: true,
-        reason: 'এখানে চাবি/পাসওয়ার্ডের মতো গোপন জিনিস থাকে — সহজ ক্লিয়ার এটা মুছবে না।',
+        reason: 'এখানে চাবি/পাসওয়ার্ডের মতো গোপন জিনিস থাকে — MintKeeper এটা মুছবে না।',
       };
     }
   }
@@ -127,7 +127,7 @@ function checkProtected(target, opts) {
   if (shellFiles.includes(relToHome)) {
     return {
       protected: true,
-      reason: 'এটা শেল/লগইন চালুর ফাইল — সহজ ক্লিয়ার এটা মুছবে না।',
+      reason: 'এটা শেল/লগইন চালুর ফাইল — MintKeeper এটা মুছবে না।',
     };
   }
   for (const appDir of opts.appDirs || []) {
@@ -136,7 +136,7 @@ function checkProtected(target, opts) {
     if (isSameOrUnder(resolved, ad) || isAncestorOf(resolved, ad)) {
       return {
         protected: true,
-        reason: 'এখানে সহজ ক্লিয়ার অ্যাপ নিজে আছে, তাই এটি মোছা যাবে না।',
+        reason: 'এখানে MintKeeper অ্যাপ নিজে আছে, তাই এটি মোছা যাবে না।',
       };
     }
   }
@@ -146,8 +146,14 @@ function checkProtected(target, opts) {
 /**
  * Scan a file or folder without following symlinked directories.
  * itemCount counts the target itself plus everything inside it.
+ *
+ * Directories are walked by a small worker pool and entries are
+ * stat'ed in batches, so a folder with tens of thousands of files
+ * (browser caches, node_modules) measures in a fraction of the time
+ * a one-by-one walk takes — without saturating the disk.
  */
-async function scanPath(target) {
+async function scanPath(target, opts) {
+  const exclude = (opts && opts.exclude) || null;
   const result = {
     path: target, exists: false, isDirectory: false,
     fileCount: 0, dirCount: 0, itemCount: 0, size: 0, errors: [],
@@ -169,41 +175,75 @@ async function scanPath(target) {
   }
   result.dirCount = 1;
   result.itemCount = 1;
-  const stack = [target];
-  let sinceYield = 0;
-  while (stack.length) {
-    const dir = stack.pop();
+
+  const queue = [target];
+  let active = 0;
+  let waiters = [];
+  const wake = () => {
+    const pending = waiters;
+    waiters = [];
+    pending.forEach((resolve) => resolve());
+  };
+
+  async function processDir(dir) {
     let entries;
     try {
       entries = await fsp.readdir(dir, { withFileTypes: true });
     } catch (e) {
       result.errors.push({ path: dir, message: e.message });
-      continue;
+      return;
     }
-    for (const entry of entries) {
-      const full = path.join(dir, entry.name);
-      try {
-        const s = await fsp.lstat(full);
+    // Stat in batches: parallel enough to be fast, bounded enough
+    // to stay light on CPU and disk.
+    const BATCH = 32;
+    for (let i = 0; i < entries.length; i += BATCH) {
+      const slice = entries.slice(i, i + BATCH);
+      const stats = await Promise.all(slice.map(async (entry) => {
+        const full = path.join(dir, entry.name);
+        try {
+          return { full, stat: await fsp.lstat(full) };
+        } catch (e) {
+          return { full, error: e };
+        }
+      }));
+      for (const { full, stat, error } of stats) {
+        if (exclude && exclude.has(full)) continue;
+        if (error) {
+          result.errors.push({ path: full, message: error.message });
+          continue;
+        }
         result.itemCount += 1;
-        if (s.isDirectory() && !s.isSymbolicLink()) {
+        if (stat.isDirectory() && !stat.isSymbolicLink()) {
           result.dirCount += 1;
-          stack.push(full);
+          queue.push(full);
         } else {
           result.fileCount += 1;
-          result.size += s.size;
+          result.size += stat.size;
         }
-      } catch (e) {
-        result.errors.push({ path: full, message: e.message });
       }
-      // Yield regularly so scanning a huge folder never freezes
-      // the main process (and with it, the whole UI).
-      sinceYield += 1;
-      if (sinceYield >= 1500) {
-        sinceYield = 0;
-        await new Promise((resolve) => setImmediate(resolve));
+      if (queue.length) wake();
+    }
+  }
+
+  async function worker() {
+    for (;;) {
+      if (!queue.length) {
+        if (active === 0) return;
+        await new Promise((resolve) => waiters.push(resolve));
+        continue;
+      }
+      const dir = queue.pop();
+      active += 1;
+      try {
+        await processDir(dir);
+      } finally {
+        active -= 1;
+        wake();
       }
     }
   }
+
+  await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
   return result;
 }
 

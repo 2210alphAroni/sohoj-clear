@@ -1,0 +1,594 @@
+{
+ "categories": [
+  {
+   "id": "editors",
+   "label": "কোড এডিটর ও IDE"
+  },
+  {
+   "id": "languages",
+   "label": "প্রোগ্রামিং ভাষা ও রানটাইম"
+  },
+  {
+   "id": "database",
+   "label": "ডেটাবেস"
+  },
+  {
+   "id": "devops",
+   "label": "DevOps ও সার্ভার"
+  },
+  {
+   "id": "api",
+   "label": "API ও নেটওয়ার্ক টুল"
+  },
+  {
+   "id": "design",
+   "label": "ডিজাইন ও ছবি"
+  },
+  {
+   "id": "office",
+   "label": "অফিস ও নথি"
+  },
+  {
+   "id": "internet",
+   "label": "ইন্টারনেট ও যোগাযোগ"
+  },
+  {
+   "id": "media",
+   "label": "মিডিয়া ও ভিডিও"
+  },
+  {
+   "id": "system",
+   "label": "সিস্টেম টুল"
+  },
+  {
+   "id": "security",
+   "label": "নিরাপত্তা ও ব্যাকআপ"
+  },
+  {
+   "id": "games",
+   "label": "খেলা ও মজা"
+  }
+ ],
+ "entries": [
+  {
+   "id": "vscode",
+   "name": "Visual Studio Code",
+   "description": "সবচেয়ে জনপ্রিয় কোড এডিটর; প্রায় সব ভাষার কোড লেখা যায়।",
+   "note": null
+  },
+  {
+   "id": "intellij-idea-community",
+   "name": "IntelliJ IDEA Community",
+   "description": "Java ও Kotlin প্রোগ্রাম বানানোর শক্তিশালী IDE।",
+   "note": "ডাউনলোডের আকার বড়।"
+  },
+  {
+   "id": "pycharm-community",
+   "name": "PyCharm Community",
+   "description": "Python কোড লেখা ও চালানোর জন্য তৈরি IDE।",
+   "note": "ডাউনলোডের আকার বড়।"
+  },
+  {
+   "id": "android-studio",
+   "name": "Android Studio",
+   "description": "Android ফোনের অ্যাপ বানানোর অফিসিয়াল টুল।",
+   "note": "ডাউনলোড অনেক বড়, ডিস্কে জায়গাও বেশি লাগে।"
+  },
+  {
+   "id": "sublime-text",
+   "name": "Sublime Text",
+   "description": "হালকা ও দ্রুত কোড এডিটর।",
+   "note": null
+  },
+  {
+   "id": "neovim",
+   "name": "Neovim",
+   "description": "টার্মিনালে চলা আধুনিক ও দ্রুত কোড এডিটর।",
+   "note": null
+  },
+  {
+   "id": "vim",
+   "name": "Vim",
+   "description": "টার্মিনালের ক্লাসিক কোড এডিটর, প্রায় সব সার্ভারে থাকে।",
+   "note": null
+  },
+  {
+   "id": "emacs",
+   "name": "Emacs",
+   "description": "কোড লেখা থেকে নোট নেওয়া — অনেক কাজের পুরনো শক্তিশালী এডিটর।",
+   "note": null
+  },
+  {
+   "id": "geany",
+   "name": "Geany",
+   "description": "হালকা ও সহজ কোড এডিটর, নতুনদের জন্য ভালো।",
+   "note": null
+  },
+  {
+   "id": "kate",
+   "name": "Kate",
+   "description": "KDE-র সুন্দর ও শক্তিশালী টেক্সট ও কোড এডিটর।",
+   "note": null
+  },
+  {
+   "id": "zed",
+   "name": "Zed",
+   "description": "খুব দ্রুতগতির নতুন প্রজন্মের কোড এডিটর।",
+   "note": null
+  },
+  {
+   "id": "eclipse",
+   "name": "Eclipse IDE for Java",
+   "description": "Java প্রোগ্রাম বানানোর পুরনো ও পরিচিত IDE।",
+   "note": "ডাউনলোডের আকার বড়।"
+  },
+  {
+   "id": "git",
+   "name": "Git",
+   "description": "কোডের ইতিহাস রাখা ও দলগত কাজের জন্য ভার্সন কন্ট্রোল টুল।",
+   "note": null
+  },
+  {
+   "id": "nodejs",
+   "name": "Node.js",
+   "description": "JavaScript দিয়ে সার্ভার ও ওয়েব অ্যাপ চালানোর রানটাইম।",
+   "note": "এখানকার সংস্করণ কিছুটা পুরনো হতে পারে; নতুন লাগলে nvm দিয়ে বসান।"
+  },
+  {
+   "id": "python3-pip",
+   "name": "Python pip",
+   "description": "Python প্যাকেজ বসানোর pip; সাথে venv বসালে আলাদা পরিবেশ বানানো যায়।",
+   "note": null
+  },
+  {
+   "id": "python3-venv",
+   "name": "Python venv",
+   "description": "Python-এর আলাদা ভার্চুয়াল পরিবেশ বানানোর টুল।",
+   "note": null
+  },
+  {
+   "id": "openjdk-21",
+   "name": "OpenJDK 21",
+   "description": "Java প্রোগ্রাম বানানো ও চালানোর কিট (JDK 21)।",
+   "note": null
+  },
+  {
+   "id": "golang",
+   "name": "Go",
+   "description": "Go ভাষায় প্রোগ্রাম বানানোর কম্পাইলার ও টুল।",
+   "note": null
+  },
+  {
+   "id": "rust-cargo",
+   "name": "Rust (Cargo)",
+   "description": "Rust ভাষার প্যাকেজ ম্যানেজার; সাথে Rust কম্পাইলারও আসে।",
+   "note": null
+  },
+  {
+   "id": "php",
+   "name": "PHP",
+   "description": "ওয়েবসাইট বানানোর জনপ্রিয় ভাষা PHP।",
+   "note": null
+  },
+  {
+   "id": "ruby",
+   "name": "Ruby",
+   "description": "Ruby ভাষা ও তার দরকারি সব টুল একসাথে।",
+   "note": null
+  },
+  {
+   "id": "dotnet-sdk",
+   "name": ".NET SDK 8",
+   "description": "C# ও .NET অ্যাপ বানানোর SDK (সংস্করণ 8)।",
+   "note": "ডাউনলোডের আকার বড়।"
+  },
+  {
+   "id": "build-essential",
+   "name": "Build Essential (GCC)",
+   "description": "C ও C++ প্রোগ্রাম কম্পাইল করার মূল টুলগুলো একসাথে।",
+   "note": null
+  },
+  {
+   "id": "cmake",
+   "name": "CMake",
+   "description": "বড় C ও C++ প্রজেক্ট বিল্ড করার টুল।",
+   "note": null
+  },
+  {
+   "id": "sqlite3-cli",
+   "name": "SQLite3 CLI",
+   "description": "টার্মিনাল থেকে SQLite ডেটাবেস চালানোর টুল।",
+   "note": null
+  },
+  {
+   "id": "postgresql",
+   "name": "PostgreSQL",
+   "description": "শক্তিশালী ও জনপ্রিয় ডেটাবেস সার্ভার।",
+   "note": "বসানোর পর সার্ভিস নিজে নিজে চালু হয়ে যায়।"
+  },
+  {
+   "id": "mariadb",
+   "name": "MariaDB Server",
+   "description": "MySQL-এর বদলে ব্যবহার করা যায় এমন ডেটাবেস সার্ভার।",
+   "note": "প্রথমবার root পাসওয়ার্ড ঠিক করে নিতে হয়।"
+  },
+  {
+   "id": "redis",
+   "name": "Redis",
+   "description": "মেমোরিতে চলা দ্রুত ক্যাশ ও ডেটা স্টোর।",
+   "note": null
+  },
+  {
+   "id": "dbeaver",
+   "name": "DBeaver Community",
+   "description": "সব ধরনের ডেটাবেস দেখা ও চালানোর গ্রাফিক্যাল টুল।",
+   "note": null
+  },
+  {
+   "id": "sqlitebrowser",
+   "name": "DB Browser for SQLite",
+   "description": "SQLite ডেটাবেস ফাইল খুলে দেখা ও বদলানোর সহজ টুল।",
+   "note": null
+  },
+  {
+   "id": "mongodb-compass",
+   "name": "MongoDB Compass",
+   "description": "MongoDB ডেটাবেস দেখা ও খোঁজার গ্রাফিক্যাল টুল।",
+   "note": "MongoDB সার্ভার আলাদা করে বসাতে হয়; এটি শুধু দেখার টুল।"
+  },
+  {
+   "id": "docker",
+   "name": "Docker",
+   "description": "অ্যাপকে কন্টেইনারে চালানোর জনপ্রিয় টুল।",
+   "note": "sudo ছাড়া চালাতে নিজেকে docker গ্রুপে যোগ করে লগআউট-লগইন করতে হয়।"
+  },
+  {
+   "id": "docker-compose",
+   "name": "Docker Compose",
+   "description": "একসাথে অনেক কন্টেইনার চালানোর Compose প্লাগইন।",
+   "note": null
+  },
+  {
+   "id": "nginx",
+   "name": "Nginx",
+   "description": "ওয়েবসাইট চালানোর দ্রুত ও হালকা ওয়েব সার্ভার।",
+   "note": null
+  },
+  {
+   "id": "apache",
+   "name": "Apache HTTP Server",
+   "description": "বহুল ব্যবহৃত ওয়েব সার্ভার।",
+   "note": null
+  },
+  {
+   "id": "virtualbox",
+   "name": "VirtualBox",
+   "description": "কম্পিউটারের ভেতরে আরেকটা কম্পিউটার (ভার্চুয়াল মেশিন) চালানোর টুল।",
+   "note": "বসানোর পর কম্পিউটার রিস্টার্ট লাগতে পারে।"
+  },
+  {
+   "id": "ansible",
+   "name": "Ansible",
+   "description": "অনেক সার্ভার একসাথে সাজানো ও চালানোর অটোমেশন টুল।",
+   "note": null
+  },
+  {
+   "id": "openssh-server",
+   "name": "OpenSSH Server",
+   "description": "অন্য কম্পিউটার থেকে এই কম্পিউটারে ঢোকার SSH সার্ভার।",
+   "note": "নিরাপত্তার জন্য শক্ত পাসওয়ার্ড বা SSH চাবি ব্যবহার করুন।"
+  },
+  {
+   "id": "podman",
+   "name": "Podman",
+   "description": "Docker-এর মতো কন্টেইনার টুল, root ছাড়াও চলে।",
+   "note": null
+  },
+  {
+   "id": "postman",
+   "name": "Postman",
+   "description": "API পরীক্ষা করার সবচেয়ে জনপ্রিয় টুল।",
+   "note": null
+  },
+  {
+   "id": "insomnia",
+   "name": "Insomnia",
+   "description": "API পরীক্ষা করার হালকা ও সুন্দর টুল।",
+   "note": null
+  },
+  {
+   "id": "filezilla",
+   "name": "FileZilla",
+   "description": "FTP দিয়ে সার্ভারে ফাইল পাঠানো ও আনার টুল।",
+   "note": null
+  },
+  {
+   "id": "wireshark",
+   "name": "Wireshark",
+   "description": "নেটওয়ার্কে কী যাচ্ছে-আসছে তা দেখার টুল।",
+   "note": "বসানোর সময় ক্যাপচার অনুমতির প্রশ্ন আসবে; হ্যাঁ বললে সাধারণ ব্যবহারকারীও প্যাকেট ধরতে পারবে।"
+  },
+  {
+   "id": "qbittorrent",
+   "name": "qBittorrent",
+   "description": "টরেন্ট ফাইল ডাউনলোড করার টুল, বিজ্ঞাপন নেই।",
+   "note": null
+  },
+  {
+   "id": "curl",
+   "name": "curl",
+   "description": "টার্মিনাল থেকে ওয়েব ঠিকানায় অনুরোধ পাঠানোর টুল।",
+   "note": null
+  },
+  {
+   "id": "httpie",
+   "name": "HTTPie",
+   "description": "টার্মিনাল থেকে সহজে API পরীক্ষা করার টুল।",
+   "note": null
+  },
+  {
+   "id": "gimp",
+   "name": "GIMP",
+   "description": "ছবি সম্পাদনার ফ্রি ও শক্তিশালী টুল, Photoshop-এর বিকল্প।",
+   "note": null
+  },
+  {
+   "id": "inkscape",
+   "name": "Inkscape",
+   "description": "লোগো ও ভেক্টর ছবি আঁকার টুল।",
+   "note": null
+  },
+  {
+   "id": "blender",
+   "name": "Blender",
+   "description": "থ্রিডি মডেল, অ্যানিমেশন ও ভিডিও বানানোর টুল।",
+   "note": "ডাউনলোড বড়; ভালো গ্রাফিক্স কার্ড থাকলে সুবিধা হয়।"
+  },
+  {
+   "id": "krita",
+   "name": "Krita",
+   "description": "ডিজিটাল ছবি আঁকার জন্য তৈরি টুল।",
+   "note": null
+  },
+  {
+   "id": "darktable",
+   "name": "darktable",
+   "description": "ক্যামেরার RAW ছবি সম্পাদনার টুল।",
+   "note": null
+  },
+  {
+   "id": "scribus",
+   "name": "Scribus",
+   "description": "বই, লিফলেট ও পোস্টার সাজানোর টুল।",
+   "note": null
+  },
+  {
+   "id": "libreoffice",
+   "name": "LibreOffice",
+   "description": "Word, Excel, PowerPoint-এর ফ্রি বিকল্প অফিস স্যুট।",
+   "note": "Linux Mint-এ এটি আগেই বসানো থাকে।"
+  },
+  {
+   "id": "thunderbird",
+   "name": "Thunderbird",
+   "description": "ইমেইল পড়া ও পাঠানোর টুল।",
+   "note": "Linux Mint-এ এটি আগেই বসানো থাকে।"
+  },
+  {
+   "id": "onlyoffice",
+   "name": "ONLYOFFICE Desktop",
+   "description": "Microsoft Office ফাইলের সাথে ভালো মেলে এমন অফিস স্যুট।",
+   "note": null
+  },
+  {
+   "id": "obsidian",
+   "name": "Obsidian",
+   "description": "নোট লেখা ও নোটগুলো জুড়ে রাখার জনপ্রিয় টুল।",
+   "note": null
+  },
+  {
+   "id": "joplin",
+   "name": "Joplin",
+   "description": "নোট লেখার টুল, ফোনের সাথে মিলিয়ে রাখা যায়।",
+   "note": null
+  },
+  {
+   "id": "zotero",
+   "name": "Zotero",
+   "description": "গবেষণার বই ও প্রবন্ধ সাজিয়ে রাখার টুল।",
+   "note": null
+  },
+  {
+   "id": "calibre",
+   "name": "Calibre",
+   "description": "ই-বুক পড়া ও সাজিয়ে রাখার টুল।",
+   "note": null
+  },
+  {
+   "id": "google-chrome",
+   "name": "Google Chrome",
+   "description": "Google-এর জনপ্রিয় ওয়েব ব্রাউজার।",
+   "note": null
+  },
+  {
+   "id": "brave",
+   "name": "Brave Browser",
+   "description": "বিজ্ঞাপন আটকায় এমন দ্রুত ব্রাউজার।",
+   "note": null
+  },
+  {
+   "id": "telegram",
+   "name": "Telegram Desktop",
+   "description": "Telegram মেসেজ পাঠানোর ডেস্কটপ অ্যাপ।",
+   "note": null
+  },
+  {
+   "id": "discord",
+   "name": "Discord",
+   "description": "বন্ধু ও কমিউনিটির সাথে চ্যাট ও ভয়েসের অ্যাপ।",
+   "note": null
+  },
+  {
+   "id": "zoom",
+   "name": "Zoom",
+   "description": "ভিডিও মিটিং করার অ্যাপ।",
+   "note": null
+  },
+  {
+   "id": "slack",
+   "name": "Slack",
+   "description": "অফিসের দলগত চ্যাটের অ্যাপ।",
+   "note": null
+  },
+  {
+   "id": "signal",
+   "name": "Signal",
+   "description": "নিরাপদ ও গোপন মেসেজ পাঠানোর অ্যাপ।",
+   "note": null
+  },
+  {
+   "id": "spotify",
+   "name": "Spotify",
+   "description": "গান শোনার জনপ্রিয় অ্যাপ।",
+   "note": null
+  },
+  {
+   "id": "vlc",
+   "name": "VLC",
+   "description": "প্রায় সব ধরনের ভিডিও ও গান চালানোর প্লেয়ার।",
+   "note": "Linux Mint-এ এটি আগেই বসানো থাকে।"
+  },
+  {
+   "id": "obs-studio",
+   "name": "OBS Studio",
+   "description": "স্ক্রিন রেকর্ড ও লাইভ স্ট্রিম করার টুল।",
+   "note": null
+  },
+  {
+   "id": "audacity",
+   "name": "Audacity",
+   "description": "শব্দ রেকর্ড ও সম্পাদনার টুল।",
+   "note": null
+  },
+  {
+   "id": "kdenlive",
+   "name": "Kdenlive",
+   "description": "ভিডিও সম্পাদনার শক্তিশালী টুল।",
+   "note": "ডাউনলোডের আকার বড়।"
+  },
+  {
+   "id": "handbrake",
+   "name": "HandBrake",
+   "description": "ভিডিওর ফরম্যাট ও আকার বদলানোর টুল।",
+   "note": null
+  },
+  {
+   "id": "shotcut",
+   "name": "Shotcut",
+   "description": "সহজে ভিডিও সম্পাদনার টুল।",
+   "note": null
+  },
+  {
+   "id": "mpv",
+   "name": "mpv",
+   "description": "হালকা ও দ্রুত ভিডিও প্লেয়ার।",
+   "note": null
+  },
+  {
+   "id": "gparted",
+   "name": "GParted",
+   "description": "ডিস্কের পার্টিশন বানানো ও বদলানোর টুল।",
+   "note": "সাবধানে ব্যবহার করুন; ভুল হলে ডেটা মুছে যেতে পারে।"
+  },
+  {
+   "id": "htop",
+   "name": "htop",
+   "description": "টার্মিনালে CPU ও মেমোরি ব্যবহার দেখার টুল।",
+   "note": null
+  },
+  {
+   "id": "btop",
+   "name": "btop",
+   "description": "সুন্দর গ্রাফসহ সিস্টেমের অবস্থা দেখার টুল।",
+   "note": null
+  },
+  {
+   "id": "neofetch",
+   "name": "Neofetch",
+   "description": "টার্মিনালে সিস্টেমের তথ্য সুন্দর করে দেখায়।",
+   "note": null
+  },
+  {
+   "id": "timeshift",
+   "name": "Timeshift",
+   "description": "সিস্টেমের ব্যাকআপ রেখে আগের অবস্থায় ফেরার টুল।",
+   "note": "Linux Mint-এ এটি আগেই বসানো থাকে।"
+  },
+  {
+   "id": "bleachbit",
+   "name": "BleachBit",
+   "description": "অপ্রয়োজনীয় ফাইল মুছে জায়গা খালি করার টুল।",
+   "note": "কী মুছছেন দেখে নিন; দরকারি ফাইলও মুছে যেতে পারে।"
+  },
+  {
+   "id": "synaptic",
+   "name": "Synaptic",
+   "description": "সফটওয়্যার প্যাকেজ খোঁজা ও বসানোর পুরনো নির্ভরযোগ্য টুল।",
+   "note": null
+  },
+  {
+   "id": "flatseal",
+   "name": "Flatseal",
+   "description": "Flatpak অ্যাপগুলোর অনুমতি নিয়ন্ত্রণের টুল।",
+   "note": null
+  },
+  {
+   "id": "tmux",
+   "name": "tmux",
+   "description": "এক টার্মিনালে অনেক কাজ একসাথে চালানোর টুল।",
+   "note": null
+  },
+  {
+   "id": "keepassxc",
+   "name": "KeePassXC",
+   "description": "সব পাসওয়ার্ড নিরাপদে এক জায়গায় রাখার টুল।",
+   "note": null
+  },
+  {
+   "id": "bitwarden",
+   "name": "Bitwarden",
+   "description": "অনলাইনে মিলিয়ে রাখা পাসওয়ার্ড ম্যানেজার।",
+   "note": null
+  },
+  {
+   "id": "clamtk",
+   "name": "ClamTk (Antivirus)",
+   "description": "ভাইরাস খোঁজার অ্যান্টিভাইরাস স্ক্যানার।",
+   "note": null
+  },
+  {
+   "id": "gufw",
+   "name": "Gufw (Firewall)",
+   "description": "ফায়ারওয়াল সহজে চালু ও বন্ধ করার টুল।",
+   "note": null
+  },
+  {
+   "id": "steam",
+   "name": "Steam",
+   "description": "গেম কেনা ও খেলার সবচেয়ে বড় প্ল্যাটফর্ম।",
+   "note": "ডাউনলোড বড়; গেমের জন্য অনেক জায়গা লাগে।"
+  },
+  {
+   "id": "lutris",
+   "name": "Lutris",
+   "description": "Linux-এ নানা গেম বসানো ও চালানোর টুল।",
+   "note": null
+  },
+  {
+   "id": "supertuxkart",
+   "name": "SuperTuxKart",
+   "description": "মজার কার্ট রেসিং গেম।",
+   "note": null
+  }
+ ]
+}

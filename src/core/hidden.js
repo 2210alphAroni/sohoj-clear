@@ -179,6 +179,7 @@ function classifyRel(rel) {
   return { category: 'unknown' };
 }
 
+
 async function listNames(dir) {
   try {
     return await fsp.readdir(dir);
@@ -238,36 +239,73 @@ async function scanHidden(home) {
     if (name.startsWith('.') && name !== '.' && name !== '..') add(name);
   }
 
-  const entries = [];
-  const queue = Array.from(seen.values());
-  let cursor = 0;
-  async function scanWorker() {
-    while (cursor < queue.length) {
-      const entry = queue[cursor];
-      cursor += 1;
-      const scan = await safety.scanPath(entry.path);
-      if (!scan.exists) continue;
-      entries.push({
-        ...entry,
-        size: scan.size,
-        itemCount: scan.itemCount,
-        isDirectory: scan.isDirectory,
-      });
+  // Overlapping entries (.config + .config/<app>, .npm +
+  // .npm/_cacache, .local + .local/share/Trash, …) must not each
+  // re-walk the same tree — on a real home that duplicate walking
+  // was why this page felt slow. Measure deepest entries first;
+  // an ancestor then scans only the remainder (its listed children
+  // excluded) and adds their known sizes back.
+  const skeletons = Array.from(seen.values());
+  const depthOf = (rel) => rel.split('/').length;
+  const results = new Map(); // rel -> measured entry
+  const depths = [...new Set(skeletons.map((e) => depthOf(e.rel)))]
+    .sort((a, b) => b - a);
+  for (const depth of depths) {
+    const wave = skeletons.filter((e) => depthOf(e.rel) === depth);
+    let cursor = 0;
+    async function scanWorker() {
+      while (cursor < wave.length) {
+        const entry = wave[cursor];
+        cursor += 1;
+        const descendants = skeletons.filter(
+          (other) => other.rel.startsWith(entry.rel + '/'));
+        // Only the shallowest descendants need excluding; deeper
+        // ones are inside them and already counted in their size.
+        const shallow = descendants.filter((d) => !descendants.some(
+          (other) => other !== d && d.rel.startsWith(other.rel + '/')));
+        const exclude = new Set(shallow.map((d) => d.path));
+        const scan = await safety.scanPath(entry.path, { exclude });
+        if (!scan.exists) continue;
+        let size = scan.size;
+        let itemCount = scan.itemCount;
+        for (const child of shallow) {
+          const childResult = results.get(child.rel);
+          if (childResult) {
+            size += childResult.size;
+            itemCount += childResult.itemCount;
+          }
+        }
+        results.set(entry.rel, {
+          ...entry, size, itemCount, isDirectory: scan.isDirectory,
+        });
+      }
     }
+    // Bounded entry concurrency; scanPath parallelises inside too.
+    await Promise.all([scanWorker(), scanWorker(), scanWorker(), scanWorker()]);
   }
-  // Cap concurrent filesystem work so a big home never saturates disk/CPU.
-  await Promise.all([scanWorker(), scanWorker(), scanWorker(), scanWorker()]);
+  const entries = Array.from(results.values());
   entries.sort((a, b) => b.size - a.size);
 
-  const counted = entries.filter((e) => !e.container);
-  const sum = (list) => list.reduce((s, e) => s + e.size, 0);
+  // Totals without double counting: containers never count, and an
+  // entry that contains another listed entry only counts the part
+  // outside that child (e.g. .npm counts everything except the
+  // separately listed .npm/_cacache). countedSize is that share.
+  const listed = entries.filter((e) => !e.container);
+  for (const entry of entries) {
+    if (entry.container) { entry.countedSize = 0; continue; }
+    const childBytes = listed
+      .filter((other) => other !== entry && other.rel.startsWith(entry.rel + '/'))
+      .reduce((sum, other) => sum + other.size, 0);
+    entry.countedSize = Math.max(0, entry.size - childBytes);
+  }
+  const sum = (list) => list.reduce((s, e) => s + e.countedSize, 0);
   return {
     entries,
-    totalSize: sum(counted),
-    safeSize: sum(counted.filter((e) => e.category === 'safe')),
-    cautionSize: sum(counted.filter((e) => e.category === 'caution')),
-    protectedSize: sum(counted.filter((e) => e.category === 'protected')),
-    unknownSize: sum(counted.filter((e) => e.category === 'unknown')),
+    totalSize: sum(listed),
+    safeSize: sum(listed.filter((e) => e.category === 'safe')),
+    cautionSize: sum(listed.filter((e) => e.category === 'caution')),
+    protectedSize: sum(listed.filter((e) => e.category === 'protected')),
+    unknownSize: sum(listed.filter((e) => e.category === 'unknown')),
     scannedAt: new Date().toISOString(),
   };
 }

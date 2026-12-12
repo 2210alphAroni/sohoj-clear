@@ -1,6 +1,6 @@
-# Security policy — সহজ ক্লিয়ার (Sohoj Clear)
+# Security policy — MintKeeper
 
-সহজ ক্লিয়ার deletes files, installs/uninstalls applications and
+MintKeeper deletes files, installs/uninstalls applications and
 installs system updates, so its security design is deliberately
 strict. This document describes what the app does and does not do.
 

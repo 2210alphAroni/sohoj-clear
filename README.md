@@ -1,12 +1,16 @@
-# সহজ ক্লিয়ার (Sohoj Clear)
+# MintKeeper
 
-**Linux Mint-এর জন্য নিরাপদ ডেটা পরিষ্কার, অ্যাপ সামলানো ও সিস্টেম আপডেটের অ্যাপ — পুরো বাংলায়।**
+**Your Linux Mint, cared for.**
 
-সহজ ক্লিয়ার দিয়ে ল্যাপটপের ব্যক্তিগত ফাইল-ফোল্ডার নিরাপদে মুছে ফেলা যায়,
+_MintKeeper was formerly সহজ ক্লিয়ার (Sohoj Clear)._
+
+**Linux Mint-এর জন্য নিরাপদ ডেটা পরিষ্কার, অ্যাপ সামলানো ও সিস্টেম আপডেটের অ্যাপ — ১২টি ভাষায়।**
+
+MintKeeper দিয়ে ল্যাপটপের ব্যক্তিগত ফাইল-ফোল্ডার নিরাপদে মুছে ফেলা যায়,
 কতটা জায়গা খালি আছে সবসময় দেখা যায়, ভুল করে মুছে ফেলা জিনিস Trash থেকে
 ফেরত আনা যায়, বসানো অ্যাপের তালিকা আকারসহ দেখে বড় অ্যাপ সরানো যায়,
 নতুন অ্যাপ এক ক্লিকে বসানো যায় (সফটওয়্যার ইঞ্জিনিয়ারদের টুলসহ),
-Linux Mint-এর আপডেট অ্যাপের ভেতর থেকেই দেওয়া যায়, আর বাংলায় কমান্ডও শেখা যায়।
+Linux Mint-এর আপডেট অ্যাপের ভেতর থেকেই দেওয়া যায়, আর কমান্ডও শেখা যায়।
 মুছার আগে সবসময় তালিকা ও আকার দেখানো হয় — তুমি নিশ্চিত না করলে কিছুই মুছবে না।
 Linux Mint আর বসানো অ্যাপ থেকে যায়; ব্রাউজারের ইতিহাস বা সংরক্ষিত পাসওয়ার্ড
 এই অ্যাপ কখনো মোছে না। **কোনো ডেটা বাইরে যায় না।**
@@ -115,18 +119,18 @@ to make mistakes hard:
 
 ### AppImage (no install)
 
-1. Download `SohojClear-1.2.0-linux-x86_64.AppImage`.
+1. Download `MintKeeper-1.4.0-linux-x86_64.AppImage`.
 2. Right-click the file → **Properties → Permissions** → tick
    **"Allow executing file as program"**
-   (or run `chmod +x SohojClear-1.2.0-linux-x86_64.AppImage`).
+   (or run `chmod +x MintKeeper-1.4.0-linux-x86_64.AppImage`).
 3. Double-click to open.
 
 ### .deb (installs into the menu)
 
-Double-click `SohojClear-1.2.0-linux-amd64.deb` and install, or:
+Double-click `MintKeeper-1.4.0-linux-amd64.deb` and install, or:
 
 ```bash
-sudo apt install ./SohojClear-1.2.0-linux-amd64.deb
+sudo apt install ./MintKeeper-1.4.0-linux-amd64.deb
 ```
 
 Installing apps and Mint updates from inside the app need an internet
@@ -181,12 +185,56 @@ src/
     updates.js       Mint/apt update check + install (fixed commands)
     validate.js      IPC argument validation
     store.js         local JSON stores (activity log, trash records)
-  renderer/          Bangla UI (HTML/CSS/JS, inline Lucide-style SVG icons)
+  renderer/
+    app.js           UI logic (Bangla source strings) (sandboxed, inline Lucide-style SVG icons)
+    format.js        locale formatting + operation final-state wording (tested)
+    i18n.js          12-language engine (lazy packs in lang/)
+    lang/            one lazy-loaded pack per language
+    index.html       page shell, strict CSP
+    styles.css       premium theme, dark/light
 tests/               node:test unit tests
 docs/                Bangla user guides
 build/icon.svg       app icon source
 scripts/             build helpers (icon generation)
 ```
+
+## Changelog
+
+### v1.4.0 — MintKeeper: new name, 12 languages, UX bugfixes
+
+- **Renamed to MintKeeper** — "Your Linux Mint, cared for." (formerly
+  সহজ ক্লিয়ার / Sohoj Clear). The internal app id and the user-data
+  folder are unchanged, so existing settings, history, Trash records
+  and the dark/light choice carry over.
+- **12 languages**: বাংলা, English, 简体中文, हिन्दी, Español, العربية,
+  Français, Português, Русский, اردو, Bahasa Indonesia, Deutsch.
+  Full coverage — every page, dialog, log/status/error line, the
+  200-command guide and the 90-app catalog — with locale date/number
+  formatting and full RTL layout for Arabic and Urdu (code, commands
+  and paths stay LTR). Only the active language pack is loaded, so
+  startup stays light. Default remains Bangla; the choice is
+  remembered and switching is instant.
+- Plus the v1.3.1 UX bugfix set below (stuck update log, instant
+  hidden-files page, free-space figures that add up).
+
+### v1.3.1 — UX bugfix release (real-laptop feedback)
+
+- Update check/install logs now always end with a clear final line
+  ("খোঁজা শেষ — কোনো নতুন আপডেট নেই" etc.); no more stuck
+  "আপডেট খোঁজা হচ্ছে…" contradicting the status card. Same audit for
+  app install/uninstall logs, cancellation and error paths.
+- Hidden-files page opens instantly (cached list paints first,
+  refreshes behind it; cache persists across launches) and the scan
+  itself is ~3x faster: overlapping entries (.config + children,
+  .npm + its cache) no longer re-walk the same trees, and directory
+  scanning is parallel. Hidden totals no longer double-count nested
+  caches.
+- Free-space figures now add up (used + free = total); the
+  root-reserved slice is explained in plain Bangla.
+- Natural Bangla dates/times (বিকেল ৪:৪৮, no AM/PM), no page
+  hijacking when an operation finishes on another page, scroll and
+  search focus preserved on live updates, double-click guards, and
+  retry buttons instead of stuck spinners on load errors.
 
 ## License
 

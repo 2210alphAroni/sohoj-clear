@@ -35,19 +35,20 @@ contextBridge.exposeInMainWorld('sohaj', {
   clearUnavailableTrashed: () => ipcRenderer.invoke('restore:clearUnavailable'),
 
   listApps: () => ipcRenderer.invoke('apps:list'),
-  listCatalog: () => ipcRenderer.invoke('catalog:list'),
+  listCatalog: (lang) => ipcRenderer.invoke('catalog:list', { lang: String(lang || 'bn') }),
   simulateUninstall: (key) => ipcRenderer.invoke('apps:simulateUninstall', { key }),
   simulateInstall: (id) => ipcRenderer.invoke('catalog:simulateInstall', { id }),
   installCatalogApp: (id) => ipcRenderer.invoke('catalog:install', { id }),
   uninstallApp: (key) => ipcRenderer.invoke('apps:uninstall', { key }),
   onAppsLog: (callback) => subscribe('apps:log', callback),
 
-  listCommands: () => ipcRenderer.invoke('commands:list'),
+  listCommands: (lang) => ipcRenderer.invoke('commands:list', { lang: String(lang || 'bn') }),
 
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setTheme: (theme) => ipcRenderer.invoke('settings:setTheme', { theme }),
+  setLang: (lang) => ipcRenderer.invoke('settings:setLang', { lang }),
 
-  scanHidden: () => ipcRenderer.invoke('hidden:scan'),
+  scanHidden: (force) => ipcRenderer.invoke('hidden:scan', { force: Boolean(force) }),
   deleteHidden: (payload) => ipcRenderer.invoke('hidden:delete', payload),
 
   checkUpdates: (payload) => ipcRenderer.invoke('updates:check', payload),

@@ -1,6 +1,7 @@
 'use strict';
 /**
- * সহজ ক্লিয়ার (Sohoj Clear) — Electron main process, Linux Mint only.
+ * MintKeeper — Your Linux Mint, cared for. (formerly সহজ ক্লিয়ার /
+ * Sohoj Clear) Electron main process, Linux Mint only.
  *
  * The renderer is sandboxed and never touches the filesystem or a
  * command line. It asks for scans/deletions/installs by id; every
@@ -44,12 +45,72 @@ function loadCommands() {
   if (!commandsData) commandsData = require('./core/commands');
   return commandsData;
 }
+const LANG_CODES = ['bn', 'en', 'zh', 'hi', 'es', 'ar', 'fr', 'pt', 'ru',
+  'ur', 'id', 'de'];
+const langDataCache = new Map();
+function loadLangData(code) {
+  if (!LANG_CODES.includes(code) || code === 'bn' || code === 'en') return null;
+  if (!langDataCache.has(code)) {
+    try {
+      langDataCache.set(code, require('./core/lang-data/' + code));
+    } catch { langDataCache.set(code, null); }
+  }
+  return langDataCache.get(code);
+}
+function localizedCatalog(code) {
+  const { CATEGORIES, CATALOG } = loadCatalog();
+  if (code === 'en') {
+    return {
+      categories: CATEGORIES.map((c) => ({ ...c, label: c.labelEn || c.label })),
+      entries: CATALOG.map((e) => ({
+        ...e, description: e.descriptionEn || e.description,
+        note: e.noteEn || e.note,
+      })),
+    };
+  }
+  const pack = loadLangData(code);
+  if (!pack) return { categories: CATEGORIES, entries: CATALOG };
+  return {
+    categories: CATEGORIES.map((c) => ({
+      ...c, label: pack.catalogCategories[c.id] || c.label,
+    })),
+    entries: CATALOG.map((e) => {
+      const t = pack.catalog[e.id] || {};
+      return { ...e, description: t.description || e.description,
+        note: t.note || e.note };
+    }),
+  };
+}
+function localizedCommands(code) {
+  const { CATEGORIES, COMMANDS } = loadCommands();
+  if (code === 'en') {
+    return {
+      categories: CATEGORIES.map((c) => ({ ...c, label: c.labelEn || c.label })),
+      commands: COMMANDS.map((e) => ({
+        ...e, meaning: e.meaningEn || e.meaning,
+        warning: e.warningEn || e.warning,
+      })),
+    };
+  }
+  const pack = loadLangData(code);
+  if (!pack) return { categories: CATEGORIES, commands: COMMANDS };
+  return {
+    categories: CATEGORIES.map((c) => ({
+      ...c, label: pack.commandCategories[c.id] || c.label,
+    })),
+    commands: COMMANDS.map((e) => {
+      const t = pack.commands[e.command] || {};
+      return { ...e, meaning: t.meaning || e.meaning,
+        warning: t.warning || e.warning };
+    }),
+  };
+}
 const hiddenCore = require('./core/hidden');
 const validate = require('./core/validate');
 const { createWatcher } = require('./core/watcher');
 const { createStore } = require('./core/store');
 
-const APP_TITLE = 'সহজ ক্লিয়ার — Sohoj Clear';
+const APP_TITLE = 'MintKeeper — Your Linux Mint, cared for.';
 const PROCESS_STARTED_AT = Date.now();
 
 let mainWindow = null;
@@ -156,12 +217,28 @@ async function deleteAndRecord(actionLabel, targets, mode) {
 }
 
 /* ---------- scanning helpers ---------- */
+/** Map with bounded concurrency: fast, but never saturates disk/CPU. */
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let cursor = 0;
+  async function worker() {
+    while (cursor < items.length) {
+      const i = cursor;
+      cursor += 1;
+      out[i] = await fn(items[i]);
+    }
+  }
+  await Promise.all(Array.from(
+    { length: Math.min(limit, items.length) || 1 }, () => worker()));
+  return out;
+}
+
 async function scanChildren(dir) {
   const children = await safety.listChildren(dir);
+  const scans = await mapLimit(children, 4, (child) => safety.scanPath(child));
   let size = 0;
   let itemCount = 0;
-  for (const child of children) {
-    const s = await safety.scanPath(child);
+  for (const s of scans) {
     size += s.size;
     itemCount += s.itemCount;
   }
@@ -414,7 +491,7 @@ function registerIpc() {
   handle('app:info', noArgs, () => ({
     home: os.homedir(),
     version: app.getVersion(),
-    name: 'Sohoj Clear',
+    name: 'MintKeeper',
   }));
 
   handle('storage:get', noArgs, async () => {
@@ -436,15 +513,11 @@ function registerIpc() {
 
   /* ----- হালকা পরিষ্কার (light clean) ----- */
   handle('junk:scan', noArgs, async () => {
-    const out = [];
-    for (const cat of locations.junkLocations(os.homedir(), process.env)) {
-      const s = await scanChildren(cat.dir);
-      out.push({
-        id: cat.id, label: cat.label, description: cat.description,
-        icon: cat.icon, dir: cat.dir, ...s,
-      });
-    }
-    return out;
+    const cats = locations.junkLocations(os.homedir(), process.env);
+    return mapLimit(cats, 4, async (cat) => ({
+      id: cat.id, label: cat.label, description: cat.description,
+      icon: cat.icon, dir: cat.dir, ...(await scanChildren(cat.dir)),
+    }));
   });
 
   handle('junk:clean',
@@ -515,12 +588,11 @@ function registerIpc() {
 
   /* ----- সব ব্যক্তিগত ডেটা (personal data, main page) ----- */
   handle('personal:scan', noArgs, async () => {
-    const folders = [];
     const defs = locations.personalFolders(os.homedir(), (key) => app.getPath(key));
-    for (const f of defs) {
-      const s = await scanChildren(f.dir);
-      folders.push({ id: f.id, label: f.label, icon: f.icon, dir: f.dir, ...s });
-    }
+    const folders = await mapLimit(defs, 3, async (f) => ({
+      id: f.id, label: f.label, icon: f.icon, dir: f.dir,
+      ...(await scanChildren(f.dir)),
+    }));
     return { folders };
   });
 
@@ -680,11 +752,14 @@ function registerIpc() {
   /* ----- অ্যাপ: বসানো অ্যাপ ও নতুন অ্যাপ বসাও ----- */
   handle('apps:list', noArgs, async () => refreshInstalledCache());
 
-  handle('catalog:list', noArgs, async () => {
+  handle('catalog:list', payloadSpec({
+    lang: (v) => LANG_CODES.includes(v),
+  }), async (_e, payload) => {
     const installed = await installedItemsCached();
+    const localized = localizedCatalog(payload.lang);
     return {
-      categories: loadCatalog().CATEGORIES,
-      entries: appsCore.annotateCatalog(loadCatalog().CATALOG, installed),
+      categories: localized.categories,
+      entries: appsCore.annotateCatalog(localized.entries, installed),
     };
   });
 
@@ -751,7 +826,10 @@ function registerIpc() {
   /* ----- সেটিং (theme) ----- */
   handle('settings:get', noArgs, async () => {
     const settings = await store.readSettings();
-    return { theme: settings.theme === 'dark' ? 'dark' : 'light' };
+    return {
+      theme: settings.theme === 'dark' ? 'dark' : 'light',
+      lang: LANG_CODES.includes(settings.lang) ? settings.lang : 'bn',
+    };
   });
 
   handle('settings:setTheme', payloadSpec({
@@ -763,10 +841,35 @@ function registerIpc() {
     return { ok: true, theme: payload.theme };
   });
 
+  handle('settings:setLang', payloadSpec({
+    lang: (v) => LANG_CODES.includes(v),
+  }), async (_e, payload) => {
+    const settings = await store.readSettings();
+    settings.lang = payload.lang;
+    await store.writeSettings(settings);
+    return { ok: true, lang: payload.lang };
+  });
+
   /* ----- লুকানো ফাইল (hidden files) ----- */
-  handle('hidden:scan', noArgs, async () => (
-    process.env.SOHAJ_DEMO === '1' ? demoHidden() : hiddenCore.scanHidden(os.homedir())
-  ));
+  // Cached scan paints instantly (even across launches); a forced
+  // scan refreshes it behind the painted list.
+  let hiddenCache = null;
+  handle('hidden:scan', payloadSpec({ force: optionalBool }), async (_e, payload) => {
+    if (process.env.SOHAJ_DEMO === '1') return demoHidden();
+    if (!payload.force) {
+      if (hiddenCache) return hiddenCache;
+      const persisted = await store.readHiddenCache();
+      if (persisted) {
+        hiddenCache = persisted;
+        return persisted;
+      }
+      return null;
+    }
+    const data = await hiddenCore.scanHidden(os.homedir());
+    hiddenCache = data;
+    await store.writeHiddenCache(data);
+    return data;
+  });
 
   handle('hidden:delete', payloadSpec({
     id: validate.isId,
@@ -786,6 +889,7 @@ function registerIpc() {
     const report = await hiddenCore.deleteHidden(payload.id, {
       ...guardOpts(), mode: payload.mode,
     });
+    hiddenCache = null;
     if (report.error) return report;
     const mode = category === 'safe' ? 'permanent' : payload.mode;
     if (mode === 'trash') await recordTrashDeletions('লুকানো ফাইল', report);
@@ -795,10 +899,9 @@ function registerIpc() {
   });
 
   /* ----- কমান্ড শেখা (command reference, learning only) ----- */
-  handle('commands:list', noArgs, () => ({
-    categories: loadCommands().CATEGORIES,
-    commands: loadCommands().COMMANDS,
-  }));
+  handle('commands:list', payloadSpec({
+    lang: (v) => LANG_CODES.includes(v),
+  }), (_e, payload) => localizedCommands(payload.lang));
 
   /* ----- Mint আপডেট (system updates) ----- */
   handle('updates:check', payloadSpec({ refresh: validate.isBoolean }),
@@ -895,6 +998,7 @@ function createWindow() {
       const tab = (process.env.SOHAJ_SCREENSHOT_TAB || '').replace(/[^a-z]/g, '');
       const theme = (process.env.SOHAJ_SCREENSHOT_THEME || '').replace(/[^a-z]/g, '');
       const action = (process.env.SOHAJ_SCREENSHOT_ACTION || '').replace(/[^a-z]/g, '');
+      const shotLang = (process.env.SOHAJ_SCREENSHOT_LANG || '').replace(/[^a-z]/g, '');
       const script = [
         theme === 'dark' ? 'setTimeout(() => document.querySelector("#themeToggle")?.click(), 600);' : '',
         view ? 'document.querySelector(\'[data-view="' + view + '"]\')?.click();' : '',
@@ -904,10 +1008,17 @@ function createWindow() {
             'setTimeout(() => document.querySelector(".schedule-card")?.scrollIntoView(), 2600);'
           : '',
       ].join('');
-      const openView = script
-        ? mainWindow.webContents.executeJavaScript(script)
-        : Promise.resolve();
-      openView.finally(() => {
+      const run = async () => {
+        if (shotLang) {
+          await mainWindow.webContents.executeJavaScript(
+            'if (localStorage.getItem("mintkeeper-lang") !== "' + shotLang + '") {' +
+            'localStorage.setItem("mintkeeper-lang", "' + shotLang + '");' +
+            'location.reload(); }');
+          await new Promise((r) => setTimeout(r, 3000));
+        }
+        if (script) await mainWindow.webContents.executeJavaScript(script);
+      };
+      run().catch(() => {}).finally(() => {
         setTimeout(async () => {
           try {
             const image = await mainWindow.webContents.capturePage();
@@ -921,6 +1032,11 @@ function createWindow() {
     });
   }
 }
+
+// Rename continuity: the app is MintKeeper now, but settings, history,
+// trash records and the dark/light + language choices live in the old
+// userData folder. Pin it explicitly so nothing is lost in the rename.
+app.setPath('userData', path.join(app.getPath('appData'), 'Sohoj Clear'));
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
