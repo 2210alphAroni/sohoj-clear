@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:">
+<title>সহজ ক্লিয়ার — Sohoj Clear</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark" id="brandIcon"></div>
+      <div>
+        <div class="brand-name">সহজ ক্লিয়ার</div>
+        <div class="brand-sub">Sohoj Clear</div>
+      </div>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="sidebar-foot">
+      <div class="shield-line" id="shieldLine"></div>
+      <p>মুছার আগে সবসময় তালিকা দেখানো হয়। তুমি নিশ্চিত না করলে কিছুই মুছবে না।</p>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="viewTitle"></h1>
+        <p id="viewSubtitle" class="subtitle"></p>
+      </div>
+    </header>
+    <section id="storageCard" aria-label="ল্যাপটপের জায়গা"></section>
+    <section id="view"></section>
+  </main>
+</div>
+
+<div class="modal-backdrop hidden" id="modalBackdrop">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <h2 id="modalTitle"></h2>
+      <button class="icon-btn" id="modalClose" aria-label="বন্ধ করো"></button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

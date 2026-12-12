@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Build output
+release/
+dist/
+build/icon.png
+
+# Logs and local state
+*.log
+activity-log.json
+trash-records.json
+
+# OS / editor noise
+.DS_Store
+.vscode/
+.idea/

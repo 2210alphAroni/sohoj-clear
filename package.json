@@ -1,0 +1,59 @@
+{
+  "name": "sohoj-clear",
+  "version": "1.1.0",
+  "description": "সহজ ক্লিয়ার (Sohoj Clear) — a safe, preview-first data-clearing and system-update app for Linux Mint. Bangla UI, protected system paths, restore from Trash, no accounts.",
+  "main": "src/main.js",
+  "author": "Md. Nabinur Islam Roni",
+  "license": "MIT",
+  "homepage": "https://github.com/2210alphAroni/sohoj-clear",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/2210alphAroni/sohoj-clear.git"
+  },
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"tests/*.test.js\"",
+    "icon": "electron scripts/generate-icon.js",
+    "dist:linux": "electron-builder --linux AppImage deb"
+  },
+  "dependencies": {
+    "@fontsource/hind-siliguri": "^5.3.1"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.roni.sohojclear",
+    "productName": "Sohoj Clear",
+    "artifactName": "SohojClear-${version}-linux-${arch}.${ext}",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "src/**",
+      "package.json"
+    ],
+    "linux": {
+      "category": "Utility",
+      "icon": "build/icon.png",
+      "maintainer": "Md. Nabinur Islam Roni",
+      "syncDesktopName": true,
+      "synopsis": "সহজ ক্লিয়ার — নিরাপদে ডেটা পরিষ্কার করার অ্যাপ",
+      "description": "সহজ ক্লিয়ার (Sohoj Clear) — preview-first data clearing for Linux Mint: personal files, junk/cache, partial delete, restore from Trash, Mint system updates, full-disk guide. System files are never touched.",
+      "target": [
+        "AppImage",
+        "deb"
+      ]
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnss3",
+        "libasound2"
+      ]
+    }
+  },
+  "desktopName": "sohoj-clear.desktop"
+}

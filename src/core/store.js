@@ -1,0 +1,87 @@
+'use strict';
+/**
+ * Tiny JSON stores kept in the app's userData folder:
+ *
+ * - activity log   — what was cleaned/deleted, when, how much
+ * - trash records  — items this app moved to Trash, so the restore
+ *                    page can list and bring them back
+ *
+ * Everything stays on this computer. Nothing is sent anywhere.
+ */
+const fsp = require('node:fs/promises');
+const path = require('node:path');
+
+const MAX_LOG_ENTRIES = 200;
+const MAX_TRASH_RECORDS = 1000;
+
+async function readJsonArray(file) {
+  try {
+    const parsed = JSON.parse(await fsp.readFile(file, 'utf8'));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writeJsonArray(file, items) {
+  await fsp.mkdir(path.dirname(file), { recursive: true });
+  await fsp.writeFile(file, JSON.stringify(items, null, 2), 'utf8');
+}
+
+function createStore(userDataDir) {
+  const logFile = path.join(userDataDir, 'activity-log.json');
+  const trashRecordsFile = path.join(userDataDir, 'trash-records.json');
+
+  return {
+    logFile,
+    trashRecordsFile,
+
+    async readLog() {
+      return readJsonArray(logFile);
+    },
+
+    /** Newest first. Logging must never break a deletion report. */
+    async appendLog(entry) {
+      try {
+        const log = await readJsonArray(logFile);
+        log.unshift(entry);
+        await writeJsonArray(logFile, log.slice(0, MAX_LOG_ENTRIES));
+      } catch {
+        // Intentionally ignored.
+      }
+    },
+
+    async clearLog() {
+      try {
+        await fsp.rm(logFile, { force: true });
+      } catch {
+        // Already gone.
+      }
+    },
+
+    async readTrashRecords() {
+      return readJsonArray(trashRecordsFile);
+    },
+
+    async writeTrashRecords(records) {
+      await writeJsonArray(trashRecordsFile, records.slice(0, MAX_TRASH_RECORDS));
+    },
+
+    /** Add records for a fresh batch of Trash deletions (newest first). */
+    async addTrashRecords(newRecords) {
+      if (!newRecords.length) return;
+      const existing = await readJsonArray(trashRecordsFile);
+      await writeJsonArray(
+        trashRecordsFile,
+        [...newRecords, ...existing].slice(0, MAX_TRASH_RECORDS),
+      );
+    },
+
+    async removeTrashRecord(id) {
+      const records = await readJsonArray(trashRecordsFile);
+      await writeJsonArray(trashRecordsFile, records.filter((r) => r.id !== id));
+    },
+  };
+}
+
+module.exports = { createStore, MAX_LOG_ENTRIES, MAX_TRASH_RECORDS };
