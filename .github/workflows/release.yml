@@ -1,0 +1,117 @@
+name: Release
+
+# Every push to main (and manual runs) builds MintKeeper for Linux,
+# Windows and macOS and publishes/updates the GitHub Release for the
+# version in package.json. No third-party secrets: the built-in
+# GITHUB_TOKEN is the only credential, scoped to contents: write.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Never cancel a release build halfway; queue per ref instead.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: Linux
+            build: npx electron-builder --linux AppImage deb --publish never
+          - os: windows-latest
+            name: Windows
+            build: npx electron-builder --win portable nsis --publish never
+          # macos-latest is Apple Silicon; electron-builder cross-builds
+          # the Intel (x64) dmg on the same runner, so one job ships both.
+          - os: macos-latest
+            name: macOS
+            build: npx electron-builder --mac dmg --publish never
+    env:
+      # Unsigned builds on purpose (no paid certificates). This stops
+      # electron-builder from hunting for a signing identity on macOS.
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # build/icon.png is gitignored (only the SVG is in the repo),
+      # so generate it from the SVG on every runner before packaging.
+      - name: Generate icon from SVG
+        run: node scripts/make-icon.js
+
+      - name: Run tests
+        if: matrix.os == 'ubuntu-latest'
+        run: npm test
+
+      - name: Build packages
+        run: ${{ matrix.build }}
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: mintkeeper-${{ matrix.os }}
+          path: |
+            release/*.AppImage
+            release/*.deb
+            release/*.exe
+            release/*.dmg
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out (release notes + version)
+        uses: actions/checkout@v4
+
+      - name: Download all packages
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          TAG="v${VERSION}"
+          sed "s/{{VERSION}}/${VERSION}/g" docs/release-notes.md > /tmp/release-notes.md
+          ls -la artifacts
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Updating existing release $TAG"
+            gh release upload "$TAG" artifacts/* --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" \
+              --title "MintKeeper ${VERSION}" \
+              --notes-file /tmp/release-notes.md \
+              --repo "$GITHUB_REPOSITORY"
+          else
+            echo "Creating release $TAG"
+            gh release create "$TAG" artifacts/* \
+              --title "MintKeeper ${VERSION}" \
+              --notes-file /tmp/release-notes.md \
+              --target "$GITHUB_SHA" \
+              --repo "$GITHUB_REPOSITORY"
+          fi
