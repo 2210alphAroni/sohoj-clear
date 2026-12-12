@@ -11,6 +11,14 @@ build/icon.png
 activity-log.json
 trash-records.json
 
+# Secrets must never be committed
+.env
+.env.*
+*.pem
+*.key
+credentials*
+*secret*
+
 # OS / editor noise
 .DS_Store
 .vscode/

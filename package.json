@@ -1,7 +1,7 @@
 {
   "name": "sohoj-clear",
-  "version": "1.1.0",
-  "description": "সহজ ক্লিয়ার (Sohoj Clear) — a safe, preview-first data-clearing and system-update app for Linux Mint. Bangla UI, protected system paths, restore from Trash, no accounts.",
+  "version": "1.2.0",
+  "description": "সহজ ক্লিয়ার (Sohoj Clear) — a safe, preview-first data-clearing, app-management and system-update app for Linux Mint. Bangla UI, real-time updates, restore from Trash, one-click app install, no accounts, no telemetry, no data leaves the computer.",
   "main": "src/main.js",
   "author": "Md. Nabinur Islam Roni",
   "license": "MIT",
@@ -40,8 +40,8 @@
       "icon": "build/icon.png",
       "maintainer": "Md. Nabinur Islam Roni",
       "syncDesktopName": true,
-      "synopsis": "সহজ ক্লিয়ার — নিরাপদে ডেটা পরিষ্কার করার অ্যাপ",
-      "description": "সহজ ক্লিয়ার (Sohoj Clear) — preview-first data clearing for Linux Mint: personal files, junk/cache, partial delete, restore from Trash, Mint system updates, full-disk guide. System files are never touched.",
+      "synopsis": "সহজ ক্লিয়ার — নিরাপদে ডেটা পরিষ্কার ও অ্যাপ সামলানোর অ্যাপ",
+      "description": "সহজ ক্লিয়ার (Sohoj Clear) — preview-first data clearing for Linux Mint with real-time interface updates: personal files, junk/cache, partial delete, restore from Trash, installed-apps list with safe uninstall, one-click curated app install (developer tools included), Mint system updates, Bangla command guide, full-disk guide. System files are never touched; no accounts, no telemetry, no data leaves the computer.",
       "target": [
         "AppImage",
         "deb"

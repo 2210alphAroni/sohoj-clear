@@ -39,6 +39,33 @@ const ICONS = {
   rotateCcw: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
   circleArrowUp: '<circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4"/><path d="M12 16V8"/>',
   shieldAlert: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+  leaf: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>',
+  layoutGrid: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+  terminal: '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+  code: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+  palette: '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  briefcase: '<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/>',
+  server: '<rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/>',
+  network: '<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>',
+  messageCircle: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+  gamepad2: '<line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  layers: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  cpu: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/>',
+  wifi: '<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"/><path d="M5 13a10 10 0 0 1 5.24-2.76"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>',
+  gitBranch: '<line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
+  archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  activity: '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
+  keyboard: '<path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>',
+  box: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+  arrowDownWideNarrow: '<path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="M11 4h10"/><path d="M11 8h7"/><path d="M11 12h4"/>',
 };
 function icon(name) {
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
@@ -92,9 +119,28 @@ const state = {
   updateLog: [],       // streamed progress lines
   updateBusy: false,
   updateMessage: '',
+  // অ্যাপ পাতা
+  appsTab: 'installed',
+  installed: null,     // { items, guiCount, totalCount, totalSize, ... }
+  installedSearch: '',
+  installedShowAll: false,
+  installedSort: 'size',
+  catalog: null,       // { categories, entries }
+  catalogSearch: '',
+  catalogCategory: 'all',
+  appsBusy: false,
+  appsLog: [],
+  appsMessage: '',
+  // কমান্ড শেখা
+  commands: null,      // { categories, commands }
+  commandSearch: '',
+  commandCategory: 'all',
+  // real-time
+  livePending: false,
 };
 
 const VIEWS = [
+  { group: 'পরিষ্কার করা' },
   { id: 'personal', icon: 'database', label: 'সব ব্যক্তিগত ডেটা',
     title: 'সব ব্যক্তিগত ডেটা মোছা',
     subtitle: 'Linux Mint আর অ্যাপ থাকবে — শুধু তোমার ফাইল-ফোল্ডার মুছবে।' },
@@ -107,15 +153,23 @@ const VIEWS = [
   { id: 'restore', icon: 'undo', label: 'ফেরত আনা',
     title: 'মুছে ফেলা জিনিস ফেরত আনা',
     subtitle: 'Trash-এ ফেলা জিনিস এখান থেকে আগের জায়গায় ফেরত আনো, বা স্থায়ীভাবে মুছে জায়গা খালি করো।' },
+  { group: 'অ্যাপ ও সিস্টেম' },
+  { id: 'apps', icon: 'layoutGrid', label: 'অ্যাপ',
+    title: 'অ্যাপ',
+    subtitle: 'বসানো অ্যাপ দেখো, বড় অ্যাপ খুঁজে সরাও, আর নতুন অ্যাপ এক ক্লিকে বসাও — কোনো কমান্ড লাগবে না।' },
   { id: 'updates', icon: 'circleArrowUp', label: 'Mint আপডেট',
     title: 'Linux Mint আপডেট',
     subtitle: 'Mint-এর আপডেট এলে এই অ্যাপ থেকেই দেওয়া যাবে। পাসওয়ার্ড চাইলে সিস্টেমের নিজের জানালা আসবে — অ্যাপ পাসওয়ার্ড দেখে না।' },
+  { group: 'শেখা ও হিসাব' },
+  { id: 'commands', icon: 'terminal', label: 'কমান্ড শেখা',
+    title: 'কমান্ড শেখা',
+    subtitle: 'Linux Mint-এর সবচেয়ে দরকারি কমান্ড, সহজ বাংলায় — কোনটা কী কাজ করে, উদাহরণসহ।' },
+  { id: 'log', icon: 'history', label: 'কাজের ইতিহাস',
+    title: 'কাজের ইতিহাস',
+    subtitle: 'কী মুছেছ, কী বসিয়েছ, কখন — শুধু এই কম্পিউটারেই থাকে এই তালিকা।' },
   { id: 'guide', icon: 'hardDrive', label: 'পুরো ডিস্ক নির্দেশনা',
     title: 'পুরো ডিস্ক খালি করার নির্দেশনা',
     subtitle: 'কখনো Mint-সহ পুরো ডিস্ক খালি করতে হলে কী করতে হয়, ধাপে ধাপে। এখন দরকার না হলে এই পাতা লাগবে না।' },
-  { id: 'log', icon: 'history', label: 'কাজের ইতিহাস',
-    title: 'কাজের ইতিহাস',
-    subtitle: 'কী মুছেছ, কখন মুছেছ — শুধু এই কম্পিউটারেই থাকে এই তালিকা।' },
 ];
 
 /* ---------- storage card (free space, always visible) ---------- */
@@ -234,6 +288,10 @@ function confirmModal(opts) {
       $('#modalBody').innerHTML = '';
       $('#modalFoot').innerHTML = '';
       resolve(result);
+      if (state.livePending) {
+        state.livePending = false;
+        setTimeout(() => applyLiveRefresh(['personal', 'junk', 'restore', 'apps', 'storage']), 300);
+      }
     }
     okBtn.onclick = () => close(true);
     $('#modalCancel').onclick = () => close(false);
@@ -310,8 +368,59 @@ function setView(id) {
   $$('#nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === id));
   refreshStorage();
   ({ junk: renderJunk, partial: renderPartial, personal: renderPersonal,
-     restore: renderRestore, updates: renderUpdates, guide: renderGuide,
+     restore: renderRestore, apps: renderApps, updates: renderUpdates,
+     commands: renderCommands, guide: renderGuide,
      log: renderLog })[id]();
+}
+
+/* ---------- real-time refresh ----------
+   The main process watches the personal folders and Trash. When
+   something changes on disk — here or in the file manager — the
+   page updates itself. Selections are preserved; if a modal is open
+   or a package job is running, the refresh waits until it is safe. */
+let liveTimer = null;
+function modalOpen() {
+  return !$('#modalBackdrop').classList.contains('hidden');
+}
+function onLiveChanged(payload) {
+  const areas = (payload && payload.areas) || [];
+  flashLivePill();
+  if (liveTimer) clearTimeout(liveTimer);
+  liveTimer = setTimeout(async () => {
+    if (modalOpen() || state.appsBusy || state.updateBusy) {
+      state.livePending = true;
+      return;
+    }
+    await applyLiveRefresh(areas);
+  }, 350);
+}
+async function applyLiveRefresh(areas) {
+  state.livePending = false;
+  await refreshStorage();
+  const view = state.view;
+  if (view === 'personal' && areas.includes('personal')) {
+    const selected = new Set(state.personalSelected);
+    state.personal = await window.sohaj.scanPersonal();
+    state.personalSelected = new Set(
+      Array.from(selected).filter((id) =>
+        state.personal.folders.some((f) => f.id === id && f.childCount > 0)));
+    if (state.view === 'personal' && !modalOpen()) renderPersonal();
+  } else if (view === 'junk' && areas.includes('junk') && state.junk) {
+    state.junk = await window.sohaj.scanJunk();
+    if (state.view === 'junk' && !modalOpen()) renderJunk();
+  } else if (view === 'restore' && areas.includes('restore')) {
+    if (!modalOpen()) renderRestore();
+  } else if (view === 'apps' && areas.includes('apps')) {
+    state.installed = null;
+    state.catalog = null;
+    if (!modalOpen()) renderApps();
+  }
+}
+function flashLivePill() {
+  const pill = $('#livePill');
+  if (!pill) return;
+  pill.classList.add('live-flash');
+  setTimeout(() => pill.classList.remove('live-flash'), 900);
 }
 
 /* ----- হালকা পরিষ্কার ----- */
@@ -955,6 +1064,435 @@ function renderUpdates() {
   };
 }
 
+/* ----- অ্যাপ (installed apps + install catalog) ----- */
+function sourceBadge(source) {
+  if (source === 'flatpak') return '<span class="badge badge-flatpak">Flatpak</span>';
+  if (source === 'snap') return '<span class="badge badge-snap">Snap</span>';
+  return '<span class="badge badge-soft">সিস্টেম (APT)</span>';
+}
+
+function appsLogHtml() {
+  if (!state.appsLog.length) return '';
+  return '<div class="card"><h2>কাজের লগ</h2><pre class="update-log" id="appsLog">' +
+    esc(state.appsLog.join('\n')) + '</pre></div>';
+}
+function scrollAppsLog() {
+  const logEl = document.querySelector('#appsLog');
+  if (logEl) logEl.scrollTop = logEl.scrollHeight;
+}
+
+function renderApps() {
+  const el = $('#view');
+  const tab = state.appsTab;
+  el.innerHTML =
+    '<div class="tabs" role="tablist">' +
+    '<button class="tab' + (tab === 'installed' ? ' active' : '') + '" data-apps-tab="installed">' +
+      icon('layoutGrid') + 'বসানো অ্যাপ</button>' +
+    '<button class="tab' + (tab === 'catalog' ? ' active' : '') + '" data-apps-tab="catalog">' +
+      icon('plus') + 'নতুন অ্যাপ বসাও</button>' +
+    '</div>' +
+    (state.appsMessage || '') +
+    '<div id="appsBody"></div>' + appsLogHtml();
+  $$('[data-apps-tab]', el).forEach((btn) => {
+    btn.onclick = () => {
+      state.appsTab = btn.dataset.appsTab;
+      state.appsMessage = '';
+      renderApps();
+    };
+  });
+  scrollAppsLog();
+  if (tab === 'installed') renderInstalledApps();
+  else renderCatalog();
+}
+
+async function renderInstalledApps() {
+  const body = $('#appsBody');
+  if (!body) return;
+  if (!state.installed) {
+    body.innerHTML = '<div class="card"><p><span class="spinner"></span> বসানো অ্যাপের তালিকা আনা হচ্ছে…</p></div>';
+    try {
+      state.installed = await window.sohaj.listApps();
+    } catch {
+      body.innerHTML = '<div class="notice notice-danger">' + icon('alert') +
+        '<div>অ্যাপের তালিকা আনা গেল না। আবার চেষ্টা করো।</div></div>';
+      return;
+    }
+    if (state.view !== 'apps' || state.appsTab !== 'installed') return;
+    renderApps();
+    return;
+  }
+
+  const data = state.installed;
+  const query = state.installedSearch.trim().toLowerCase();
+  let items = data.items.filter((i) => state.installedShowAll || i.isGui);
+  if (query) {
+    items = items.filter((i) =>
+      i.name.toLowerCase().includes(query) ||
+      i.packageName.toLowerCase().includes(query));
+  }
+  if (state.installedSort === 'name') {
+    items = [...items].sort((a, b) => a.name.localeCompare(b.name));
+  }
+  const maxSize = Math.max(1, ...data.items.map((i) => i.sizeBytes || 0));
+  const shown = items.slice(0, 200);
+
+  const rows = shown.map((item) => {
+    const sizePct = item.sizeBytes ? Math.max(2, Math.round((item.sizeBytes / maxSize) * 100)) : 0;
+    const bigBadge = item.sizeBytes >= 1024 ** 3
+      ? ' <span class="badge badge-amber">বড় অ্যাপ</span>' : '';
+    const action = item.protected
+      ? '<span class="protected-note">' + icon('lock') + 'সিস্টেমের জরুরি অংশ</span>'
+      : '<button class="btn btn-danger-ghost btn-small uninstall-btn" data-key="' + esc(item.key) + '"' +
+        (state.appsBusy ? ' disabled' : '') + '>' + icon('trash') + 'সরাও</button>';
+    return '<tr><td><div class="row-with-icon">' + iconTile(item.isGui ? 'layoutGrid' : 'package') +
+      '<div><div class="row-name">' + esc(item.name) + bigBadge + '</div>' +
+      '<div class="muted small"><span class="mono-path">' + esc(item.packageName) + '</span>' +
+      (item.version ? ' · সংস্করণ ' + esc(item.version) : '') + '</div>' +
+      (item.sizeBytes
+        ? '<div class="size-bar"><div class="size-bar-fill" style="width:' + sizePct + '%"></div></div>'
+        : '') +
+      '</div></div></td>' +
+      '<td>' + sourceBadge(item.source) + '</td>' +
+      '<td class="num"><strong>' + (item.sizeBytes == null ? 'জানা নেই' : fmtSize(item.sizeBytes)) + '</strong></td>' +
+      '<td class="num">' + action + '</td></tr>';
+  }).join('');
+
+  body.innerHTML =
+    '<div class="card"><h2>বসানো অ্যাপ</h2>' +
+    '<p>মোট <strong>' + fmtCount(data.guiCount) + 'টি</strong> অ্যাপ চেনা যায় এমন, ' +
+    'সব মিলিয়ে <strong>' + fmtCount(data.totalCount) + 'টি</strong> প্যাকেজ, ' +
+    'মোট আকার প্রায় <strong>' + fmtSize(data.totalSize) + '</strong>। ' +
+    'বড় অ্যাপগুলো ওপরে আছে। সরানোর আগে অ্যাপ দেখাবে আর কী কী যাবে আর কতটা জায়গা খালি হবে। ' +
+    'সিস্টেমের জরুরি অংশ সরানো যাবে না — সেগুলোতে তালা দেওয়া আছে।</p>' +
+    '<div class="toolbar">' +
+      '<label class="search-box">' + icon('search') +
+        '<input type="text" id="installedSearch" placeholder="অ্যাপ খুঁজো…" value="' +
+        esc(state.installedSearch) + '"></label>' +
+      '<div class="segmented">' +
+        '<button class="' + (!state.installedShowAll ? 'active' : '') + '" id="showGuiBtn">চেনা অ্যাপ</button>' +
+        '<button class="' + (state.installedShowAll ? 'active' : '') + '" id="showAllBtn">সব প্যাকেজ</button>' +
+      '</div>' +
+      '<div class="segmented">' +
+        '<button class="' + (state.installedSort === 'size' ? 'active' : '') + '" id="sortSizeBtn">বড় আগে</button>' +
+        '<button class="' + (state.installedSort === 'name' ? 'active' : '') + '" id="sortNameBtn">নাম অনুযায়ী</button>' +
+      '</div>' +
+      '<button class="btn btn-ghost btn-small" id="appsRefreshBtn">' + icon('refresh') + 'আবার দেখো</button>' +
+    '</div>' +
+    (items.length
+      ? '<table><thead><tr><th>অ্যাপ</th><th>কোথা থেকে</th><th class="num">আকার</th><th class="num">কাজ</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table>' +
+        (items.length > shown.length
+          ? '<p class="muted small" style="margin-top:10px">আরও ' + fmtCount(items.length - shown.length) +
+            'টি আছে — ওপরে খুঁজে বের করো।</p>'
+          : '')
+      : '<div class="empty">' + icon('search') +
+        '<div class="empty-title">কিছু পাওয়া যায়নি</div>' +
+        '<p>অন্য নামে খুঁজে দেখো, বা “সব প্যাকেজ” বেছে নাও।</p></div>') +
+    '</div>';
+
+  const searchInput = $('#installedSearch');
+  searchInput.oninput = () => {
+    state.installedSearch = searchInput.value;
+    const pos = searchInput.selectionStart;
+    renderInstalledApps();
+    const again = $('#installedSearch');
+    if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+  };
+  $('#showGuiBtn').onclick = () => { state.installedShowAll = false; renderInstalledApps(); };
+  $('#showAllBtn').onclick = () => { state.installedShowAll = true; renderInstalledApps(); };
+  $('#sortSizeBtn').onclick = () => { state.installedSort = 'size'; renderInstalledApps(); };
+  $('#sortNameBtn').onclick = () => { state.installedSort = 'name'; renderInstalledApps(); };
+  $('#appsRefreshBtn').onclick = () => {
+    state.installed = null;
+    state.catalog = null;
+    renderApps();
+  };
+
+  $$('.uninstall-btn', body).forEach((btn) => {
+    btn.onclick = () => uninstallFlow(btn.dataset.key);
+  });
+}
+
+async function uninstallFlow(key) {
+  const item = state.installed.items.find((i) => i.key === key);
+  if (!item) return;
+  state.appsMessage = '';
+  const sim = await window.sohaj.simulateUninstall(key);
+  if (!sim.ok) {
+    state.appsMessage = '<div class="notice notice-danger">' + icon('alert') +
+      '<div>' + esc(sim.error.message) + '</div></div>';
+    renderApps();
+    return;
+  }
+  const alsoRemoved = (sim.removed || []).filter((n) => n !== item.packageName);
+  const freed = sim.freedBytes != null ? sim.freedBytes : item.sizeBytes;
+  const ok = await confirmModal({
+    title: item.name + ' সরাবে তো?',
+    bodyHtml: '<p><strong>' + esc(item.name) + '</strong> (' +
+      (item.sizeBytes == null ? 'আকার জানা নেই' : fmtSize(item.sizeBytes)) + ') সরানো হবে।</p>' +
+      (alsoRemoved.length
+        ? '<p style="margin-top:8px">সাথে এই ' + fmtCount(alsoRemoved.length) +
+          'টিও যাবে, কারণ এগুলো শুধু এই অ্যাপের জন্যই ছিল:</p>' +
+          '<ul class="plain">' + alsoRemoved.slice(0, 12).map((n) => '<li>' + esc(n) + '</li>').join('') +
+          (alsoRemoved.length > 12 ? '<li>আরও ' + fmtCount(alsoRemoved.length - 12) + 'টি…</li>' : '') + '</ul>'
+        : '<p style="margin-top:8px">আর কিছু সরানো হবে না।</p>') +
+      (freed != null
+        ? '<p style="margin-top:8px">জায়গা খালি হবে প্রায় <strong>' + fmtSize(freed) + '</strong>।</p>'
+        : '') +
+      '<p style="margin-top:8px">তোমার নিজের ফাইল মুছবে না। সিস্টেমের পাসওয়ার্ডের জানালা আসতে পারে — ' +
+      'অ্যাপ পাসওয়ার্ড দেখে না। পরে চাইলে “নতুন অ্যাপ বসাও” থেকে আবার বসানো যাবে।</p>',
+    confirmLabel: 'হ্যাঁ, সরাও',
+    danger: true,
+  });
+  if (!ok) return;
+  state.appsBusy = true;
+  state.appsLog = [item.name + ' সরানো হচ্ছে…'];
+  renderApps();
+  let result;
+  try {
+    result = await window.sohaj.uninstallApp(key);
+  } catch {
+    result = { ok: false, error: { message: 'সরানো গেল না। নিচের লগ দেখো।' } };
+  }
+  state.appsBusy = false;
+  state.installed = null;
+  state.catalog = null;
+  state.appsMessage = result.ok
+    ? '<div class="notice notice-ok">' + icon('circleCheck') +
+      '<div><strong>' + esc(item.name) + '</strong> সরানো হয়ে গেছে।</div></div>'
+    : '<div class="notice notice-danger">' + icon('alert') +
+      '<div>' + esc(result.error ? result.error.message : 'সরানো গেল না।') + '</div></div>';
+  await refreshStorage();
+  renderApps();
+}
+
+async function renderCatalog() {
+  const body = $('#appsBody');
+  if (!body) return;
+  if (!state.catalog) {
+    body.innerHTML = '<div class="card"><p><span class="spinner"></span> অ্যাপের তালিকা আনা হচ্ছে…</p></div>';
+    try {
+      state.catalog = await window.sohaj.listCatalog();
+    } catch {
+      body.innerHTML = '<div class="notice notice-danger">' + icon('alert') +
+        '<div>তালিকা আনা গেল না। আবার চেষ্টা করো।</div></div>';
+      return;
+    }
+    if (state.view !== 'apps' || state.appsTab !== 'catalog') return;
+    renderApps();
+    return;
+  }
+
+  const { categories, entries } = state.catalog;
+  const query = state.catalogSearch.trim().toLowerCase();
+  const filtered = entries.filter((entry) => {
+    if (state.catalogCategory !== 'all' && entry.category !== state.catalogCategory) return false;
+    if (!query) return true;
+    const haystack = [entry.name, entry.package, entry.description,
+      ...(entry.keywords || [])].join(' ').toLowerCase();
+    return haystack.includes(query);
+  });
+
+  const chips = [{ id: 'all', label: 'সব', icon: 'layoutGrid' }, ...categories]
+    .map((cat) => '<button class="chip' + (state.catalogCategory === cat.id ? ' active' : '') +
+      '" data-cat="' + cat.id + '">' + icon(cat.icon || 'package') + esc(cat.label) + '</button>')
+    .join('');
+
+  const cards = filtered.map((entry) => {
+    const cat = categories.find((c) => c.id === entry.category);
+    const action = entry.installed
+      ? '<span class="badge badge-ok">' + icon('check') + 'বসানো আছে</span>'
+      : '<button class="btn btn-primary btn-small install-btn" data-id="' + entry.id + '"' +
+        (state.appsBusy ? ' disabled' : '') + '>' + icon('download') + 'বসাও</button>';
+    return '<div class="app-card">' +
+      '<div class="app-card-head">' + iconTile(cat ? cat.icon : 'package') +
+      '<div><div class="row-name">' + esc(entry.name) + '</div>' +
+      '<div class="muted small">' + esc(cat ? cat.label : '') + '</div></div></div>' +
+      '<p class="app-desc">' + esc(entry.description) + '</p>' +
+      (entry.note ? '<p class="app-note">' + icon('info') + esc(entry.note) + '</p>' : '') +
+      '<div class="app-card-foot">' + sourceBadge(entry.source) + action + '</div></div>';
+  }).join('');
+
+  body.innerHTML =
+    '<div class="card"><h2>নতুন অ্যাপ বসাও — এক ক্লিকে</h2>' +
+    '<p>পছন্দের অ্যাপে <strong>বসাও</strong> চাপলেই হবে, কোনো কমান্ড লিখতে হবে না। ' +
+    'বসাতে ইন্টারনেট লাগবে, আর সিস্টেমের পাসওয়ার্ডের জানালা আসতে পারে — অ্যাপ পাসওয়ার্ড দেখে না। ' +
+    'এটা বেছে বেছে সাজানো তালিকা: সফটওয়্যার ইঞ্জিনিয়ারদের দরকারি অ্যাপসহ ' +
+    fmtCount(entries.length) + 'টি অ্যাপ আছে।</p>' +
+    '<div class="toolbar">' +
+      '<label class="search-box">' + icon('search') +
+        '<input type="text" id="catalogSearch" placeholder="অ্যাপ খুঁজো — যেমন VS Code, Docker, গান…" value="' +
+        esc(state.catalogSearch) + '"></label>' +
+    '</div>' +
+    '<div class="chips">' + chips + '</div>' +
+    (filtered.length
+      ? '<div class="app-grid">' + cards + '</div>'
+      : '<div class="empty">' + icon('search') +
+        '<div class="empty-title">কিছু পাওয়া যায়নি</div>' +
+        '<p>অন্য নামে খুঁজে দেখো।</p></div>') +
+    '</div>';
+
+  const searchInput = $('#catalogSearch');
+  searchInput.oninput = () => {
+    state.catalogSearch = searchInput.value;
+    const pos = searchInput.selectionStart;
+    renderCatalog();
+    const again = $('#catalogSearch');
+    if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+  };
+  $$('.chip', body).forEach((chip) => {
+    chip.onclick = () => {
+      state.catalogCategory = chip.dataset.cat;
+      renderCatalog();
+    };
+  });
+  $$('.install-btn', body).forEach((btn) => {
+    btn.onclick = () => installFlow(btn.dataset.id);
+  });
+}
+
+async function installFlow(id) {
+  const entry = state.catalog.entries.find((e) => e.id === id);
+  if (!entry) return;
+  state.appsMessage = '';
+  const sim = await window.sohaj.simulateInstall(id);
+  const sizeLines = [];
+  if (sim && sim.ok && sim.downloadBytes) {
+    sizeLines.push('ডাউনলোড হবে প্রায় <strong>' + fmtSize(sim.downloadBytes) + '</strong>');
+  }
+  if (sim && sim.ok && sim.additionalBytes) {
+    sizeLines.push('বসানোর পর জায়গা নেবে প্রায় <strong>' + fmtSize(sim.additionalBytes) + '</strong>');
+  }
+  const ok = await confirmModal({
+    title: entry.name + ' বসাবে তো?',
+    bodyHtml: '<p>' + esc(entry.description) + '</p>' +
+      (sizeLines.length ? '<p style="margin-top:8px">' + sizeLines.join(' · ') + '।</p>' : '') +
+      (entry.note ? '<p style="margin-top:8px">' + esc(entry.note) + '</p>' : '') +
+      '<p style="margin-top:8px">ইন্টারনেট চালু রাখো। সিস্টেমের পাসওয়ার্ডের জানালা আসতে পারে — ' +
+      'পাসওয়ার্ডটা সেখানেই দেবে, অ্যাপ দেখবে না। বসানো শেষ না হওয়া পর্যন্ত অ্যাপ বন্ধ কোরো না।</p>',
+    confirmLabel: 'হ্যাঁ, বসাও',
+  });
+  if (!ok) return;
+  state.appsBusy = true;
+  state.appsLog = [entry.name + ' বসানো হচ্ছে…'];
+  renderApps();
+  let result;
+  try {
+    result = await window.sohaj.installCatalogApp(id);
+  } catch {
+    result = { ok: false, error: { message: 'বসানো গেল না। নিচের লগ দেখো।' } };
+  }
+  state.appsBusy = false;
+  state.installed = null;
+  state.catalog = null;
+  state.appsMessage = result.ok
+    ? '<div class="notice notice-ok">' + icon('circleCheck') +
+      '<div><strong>' + esc(entry.name) + '</strong> বসানো হয়ে গেছে। মেনুতে খুঁজলেই পাবে।' +
+      (result.note ? '<br>' + esc(result.note) : '') + '</div></div>'
+    : '<div class="notice notice-danger">' + icon('alert') +
+      '<div>' + esc(result.error ? result.error.message : 'বসানো গেল না।') + '</div></div>';
+  await refreshStorage();
+  renderApps();
+}
+
+/* ----- কমান্ড শেখা (command reference) ----- */
+async function renderCommands() {
+  const el = $('#view');
+  if (!state.commands) {
+    el.innerHTML = '<div class="card"><p><span class="spinner"></span> কমান্ডের তালিকা আনা হচ্ছে…</p></div>';
+    try {
+      state.commands = await window.sohaj.listCommands();
+    } catch {
+      el.innerHTML = '<div class="notice notice-danger">' + icon('alert') +
+        '<div>তালিকা আনা গেল না। আবার চেষ্টা করো।</div></div>';
+      return;
+    }
+    if (state.view !== 'commands') return;
+  }
+
+  const { categories, commands } = state.commands;
+  const query = state.commandSearch.trim().toLowerCase();
+  const filtered = commands.filter((cmd) => {
+    if (state.commandCategory !== 'all' && cmd.category !== state.commandCategory) return false;
+    if (!query) return true;
+    const haystack = [cmd.command, cmd.meaning, cmd.example,
+      ...(cmd.keywords || [])].join(' ').toLowerCase();
+    return haystack.includes(query);
+  });
+  const shown = filtered.slice(0, 150);
+
+  const chips = [{ id: 'all', label: 'সব', icon: 'terminal' }, ...categories]
+    .map((cat) => '<button class="chip' + (state.commandCategory === cat.id ? ' active' : '') +
+      '" data-cmd-cat="' + cat.id + '">' + icon(cat.icon || 'terminal') + esc(cat.label) + '</button>')
+    .join('');
+
+  const rows = shown.map((cmd) => {
+    const danger = cmd.danger === 'high'
+      ? ' <span class="badge badge-danger">বিপজ্জনক</span>'
+      : cmd.danger === 'medium'
+        ? ' <span class="badge badge-amber">সাবধান</span>' : '';
+    return '<div class="cmd-row">' +
+      '<div class="cmd-main">' +
+        '<div class="cmd-head"><code class="cmd-name">' + esc(cmd.command) + '</code>' + danger +
+        '<button class="icon-btn copy-btn" data-copy="' + esc(cmd.example) +
+          '" aria-label="উদাহরণ কপি করো" title="উদাহরণ কপি করো">' + icon('copy') + '</button></div>' +
+        '<p class="cmd-meaning">' + esc(cmd.meaning) + '</p>' +
+        '<code class="cmd-example">' + esc(cmd.example) + '</code>' +
+        (cmd.warning
+          ? '<p class="cmd-warning">' + icon('alert') + esc(cmd.warning) + '</p>'
+          : '') +
+      '</div></div>';
+  }).join('');
+
+  el.innerHTML =
+    '<div class="card"><h2>সবচেয়ে দরকারি ' + fmtCount(commands.length) + 'টি কমান্ড</h2>' +
+    '<p>প্রতিটা কমান্ড কী কাজ করে, সহজ বাংলায়, উদাহরণসহ। এটা শেখার জায়গা — ' +
+    'এখান থেকে কমান্ড চালানো যায় না, কপি করে টার্মিনালে বসাতে পারো। ' +
+    'লাল “বিপজ্জনক” লেখা কমান্ডগুলো না বুঝে কখনো চালিয়ো না।</p>' +
+    '<div class="toolbar">' +
+      '<label class="search-box">' + icon('search') +
+        '<input type="text" id="commandSearch" placeholder="কমান্ড বা কাজ খুঁজো — যেমন delete, মোছা, git…" value="' +
+        esc(state.commandSearch) + '"></label>' +
+    '</div>' +
+    '<div class="chips">' + chips + '</div>' +
+    (filtered.length
+      ? '<div class="cmd-list">' + rows + '</div>' +
+        (filtered.length > shown.length
+          ? '<p class="muted small" style="margin-top:10px">আরও ' + fmtCount(filtered.length - shown.length) +
+            'টি আছে — ওপরে খুঁজে বা ভাগ বেছে ছোট করে নাও।</p>'
+          : '')
+      : '<div class="empty">' + icon('search') +
+        '<div class="empty-title">কিছু পাওয়া যায়নি</div>' +
+        '<p>অন্য শব্দে খুঁজে দেখো।</p></div>') +
+    '</div>';
+
+  const searchInput = $('#commandSearch');
+  searchInput.oninput = () => {
+    state.commandSearch = searchInput.value;
+    const pos = searchInput.selectionStart;
+    renderCommands();
+    const again = $('#commandSearch');
+    if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+  };
+  $$('.chip', el).forEach((chip) => {
+    chip.onclick = () => {
+      state.commandCategory = chip.dataset.cmdCat;
+      renderCommands();
+    };
+  });
+  $$('.copy-btn', el).forEach((btn) => {
+    btn.onclick = async () => {
+      await window.sohaj.copyText(btn.dataset.copy);
+      btn.innerHTML = icon('check');
+      btn.classList.add('copied');
+      setTimeout(() => {
+        btn.innerHTML = icon('copy');
+        btn.classList.remove('copied');
+      }, 1400);
+    };
+  });
+}
+
 /* ----- পুরো ডিস্ক নির্দেশনা ----- */
 function renderGuide() {
   $('#view').innerHTML =
@@ -1053,6 +1591,8 @@ async function renderLog() {
     permanent: 'স্থায়ীভাবে মোছা',
     restore: 'ফেরত আনা',
     update: 'সিস্টেম আপডেট',
+    install: 'অ্যাপ বসানো',
+    uninstall: 'অ্যাপ সরানো',
   };
   const items = log.map((entry) => {
     const modeLabel = modeLabels[entry.mode] || entry.mode;
@@ -1060,6 +1600,8 @@ async function renderLog() {
     if (entry.mode === 'trash') sizeLabel = fmtSize(entry.movedSize) + ' Trash-এ গেছে';
     else if (entry.mode === 'restore') sizeLabel = fmtCount(entry.deletedCount) + 'টি ফেরত এসেছে';
     else if (entry.mode === 'update') sizeLabel = entry.failedCount ? 'আপডেট শেষ হয়নি' : 'আপডেট হয়ে গেছে';
+    else if (entry.mode === 'install') sizeLabel = entry.failedCount ? 'বসানো হয়নি' : 'বসানো হয়ে গেছে';
+    else if (entry.mode === 'uninstall') sizeLabel = entry.failedCount ? 'সরানো হয়নি' : 'সরানো হয়ে গেছে';
     else sizeLabel = fmtSize(entry.freedSize) + ' খালি হয়েছে';
     const paths = (entry.items || []).map((p) => '<div>' + esc(p) + '</div>').join('');
     return '<div class="log-item"><div class="log-head">' +
@@ -1090,8 +1632,9 @@ function init() {
   $('#brandIcon').innerHTML = icon('eraser');
   $('#shieldLine').innerHTML = icon('shieldCheck') + '<span>নিরাপদ নিয়ম</span>';
   $('#modalClose').innerHTML = icon('x');
-  $('#nav').innerHTML = VIEWS.map((v) =>
-    '<button data-view="' + v.id + '">' + icon(v.icon) + esc(v.label) + '</button>').join('');
+  $('#nav').innerHTML = VIEWS.map((v) => (v.group
+    ? '<div class="nav-group">' + esc(v.group) + '</div>'
+    : '<button data-view="' + v.id + '">' + icon(v.icon) + esc(v.label) + '</button>')).join('');
   $$('#nav button').forEach((b) => { b.onclick = () => setView(b.dataset.view); });
   if (window.sohaj.onUpdateLog) {
     window.sohaj.onUpdateLog((line) => {
@@ -1103,6 +1646,21 @@ function init() {
         logEl.scrollTop = logEl.scrollHeight;
       }
     });
+  }
+  if (window.sohaj.onAppsLog) {
+    window.sohaj.onAppsLog((line) => {
+      state.appsLog.push(line);
+      if (state.appsLog.length > 500) state.appsLog = state.appsLog.slice(-500);
+      const logEl = document.querySelector('#appsLog');
+      if (logEl) {
+        logEl.textContent = state.appsLog.join('\n');
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+    });
+  }
+  // Real-time: files changed on disk (here or in the file manager).
+  if (window.sohaj.onLiveChanged) {
+    window.sohaj.onLiveChanged(onLiveChanged);
   }
   setView('personal');
 }

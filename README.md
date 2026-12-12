@@ -1,23 +1,28 @@
 # সহজ ক্লিয়ার (Sohoj Clear)
 
-**Linux Mint-এর জন্য নিরাপদ ডেটা পরিষ্কার ও সিস্টেম আপডেটের অ্যাপ — পুরো বাংলায়।**
+**Linux Mint-এর জন্য নিরাপদ ডেটা পরিষ্কার, অ্যাপ সামলানো ও সিস্টেম আপডেটের অ্যাপ — পুরো বাংলায়।**
 
 সহজ ক্লিয়ার দিয়ে ল্যাপটপের ব্যক্তিগত ফাইল-ফোল্ডার নিরাপদে মুছে ফেলা যায়,
 কতটা জায়গা খালি আছে সবসময় দেখা যায়, ভুল করে মুছে ফেলা জিনিস Trash থেকে
-ফেরত আনা যায়, আর Linux Mint-এর আপডেট এলে অ্যাপের ভেতর থেকেই দেওয়া যায়।
+ফেরত আনা যায়, বসানো অ্যাপের তালিকা আকারসহ দেখে বড় অ্যাপ সরানো যায়,
+নতুন অ্যাপ এক ক্লিকে বসানো যায় (সফটওয়্যার ইঞ্জিনিয়ারদের টুলসহ),
+Linux Mint-এর আপডেট অ্যাপের ভেতর থেকেই দেওয়া যায়, আর বাংলায় কমান্ডও শেখা যায়।
 মুছার আগে সবসময় তালিকা ও আকার দেখানো হয় — তুমি নিশ্চিত না করলে কিছুই মুছবে না।
 Linux Mint আর বসানো অ্যাপ থেকে যায়; ব্রাউজারের ইতিহাস বা সংরক্ষিত পাসওয়ার্ড
-এই অ্যাপ কখনো মোছে না।
+এই অ্যাপ কখনো মোছে না। **কোনো ডেটা বাইরে যায় না।**
 
 <!-- Screenshot: add docs/screenshot.png with the first GitHub release. -->
 
 ## Features
 
 - **Free-space card, always visible** — total / used / free space of the
-  laptop with a usage bar, refreshed after every delete, restore and update.
-  For a ticked selection the app states honestly how much space will be
-  freed: Trash frees nothing until it is emptied; permanent delete frees
-  immediately.
+  laptop with a usage bar. For a ticked selection the app states honestly
+  how much space will be freed: Trash frees nothing until it is emptied;
+  permanent delete frees immediately.
+- **Real-time interface** — when a file or folder is created, deleted or
+  renamed, inside the app or in the file manager, folder counts, sizes,
+  the free-space card and the restore list update by themselves
+  (filesystem watching with debouncing, plus a slow safety poll).
 - **Personal data clear (main page)** — Desktop, Documents, Downloads,
   Pictures, Videos, Music. Tick folders, preview item counts and sizes,
   then delete the contents (folders themselves stay). Linux Mint, installed
@@ -31,70 +36,91 @@ Linux Mint আর বসানো অ্যাপ থেকে যায়; ব
   overwriting: a name clash gets a clear " (ফেরত আনা)" suffix), permanently
   delete single items, or clear the whole Trash. Items emptied elsewhere are
   shown as no longer restorable.
+- **Installed apps (বসানো অ্যাপ)** — every installed application with its
+  size, biggest first so large apps are easy to spot, with search, sorting
+  and source badges (APT / Flatpak / Snap). Uninstall simulates first and
+  shows exactly what else would be removed and how much space is freed.
+  Essential/system-critical packages are locked and cannot be removed.
+- **Install catalog (নতুন অ্যাপ বসাও)** — one-click install, no commands,
+  organised by area: code editors & IDEs, programming languages, databases,
+  DevOps, API/network tools, design, office, internet, media, system tools,
+  security and games. A curated catalog of 90 verified APT/Flatpak entries
+  with Bangla descriptions; installed apps are badged as such.
+- **Command guide (কমান্ড শেখা)** — the 200 most useful Linux Mint commands,
+  searchable, categorised, each explained in simple Bangla with an example
+  and a copy button. Destructive commands carry clear danger warnings.
+  Learning only: there is deliberately no run button.
 - **Mint updates (Mint আপডেট)** — check for Linux Mint system updates and
   install them from inside the app, with a live progress log, download-size
   estimate, held-back package reporting and reboot detection.
 - **Full-disk guide** — a step-by-step Bangla guide for wiping the whole
   disk (including Mint) from a bootable USB. Guide only: an app running
   inside Mint cannot wipe its own disk, and this app does not pretend to.
-- **Activity log** — what was deleted/restored/updated and when, stored only
-  on this computer.
+- **Activity log** — what was deleted/restored/installed/uninstalled/updated
+  and when, stored only on this computer.
+
+## Privacy — কোনো ডেটা বাইরে যায় না
+
+- **No telemetry, no analytics, no accounts, no crash reporting.**
+- The app makes **no network calls of its own**. The only network traffic
+  is `apt`/`flatpak`/Mint-update talking to the normal repositories when
+  you press install/update — the same as the Software Manager.
+- The activity log and Trash records are local JSON files, never uploaded.
+- **The app never asks for, sees, or stores your password.** Elevation
+  happens only through the system's own `pkexec`/polkit password window.
+- See [SECURITY.md](SECURITY.md) for the full security design.
 
 ## Safety design
 
-Deleting data is irreversible, so the app is built to make mistakes hard:
+Deleting data and removing packages are hard to undo, so the app is built
+to make mistakes hard:
 
-- **Preview first, always.** Nothing is deleted on scan. Every flow shows
-  names, counts and sizes before asking for confirmation.
-- **Protected paths.** The home directory itself, system directories
-  (`/usr`, `/etc`, `/boot`, …), other users' homes and the app's own folders
-  can never be deleted — checked in the main process with symlink
-  (realpath) resolution, immediately before deletion.
-- **Allowlisted targets only.** The sandboxed renderer refers to folders by
-  id; real paths are built in the main process from fixed allowlists or the
-  native file picker. The renderer has no filesystem access.
-- **Permanent delete is deliberate.** It requires a backup checklist and
-  typing **মুছো** to confirm. Trash is the default everywhere.
-- **No sudo, no shell.** Deletion uses filesystem APIs and Electron's
-  `shell.trashItem` (the freedesktop Trash, same as the Mint file manager).
-- **Updates use fixed commands only.** Mint's own `mintupdate-cli` is
-  preferred so Mint's update policy and blacklist are respected, with plain
-  `apt` as fallback. Commands are spawned with argument arrays — no shell,
-  no interpolation. Elevation happens only through `pkexec`'s graphical
-  password prompt: **the app never asks for, sees, or stores your password.**
-  No `dist-upgrade`, no package removal; held-back packages are reported,
-  not forced.
+- **Preview first, always.** Nothing is deleted on scan; uninstall
+  simulates before it removes.
+- **Protected paths.** Home itself, system directories, other users'
+  homes and the app's own folders can never be deleted — checked with
+  symlink (realpath) resolution immediately before deletion.
+- **Protected packages.** Essential/system-critical packages (desktop,
+  kernel, package manager, network, boot…) cannot be uninstalled here.
+- **Allowlisted targets only.** The sandboxed renderer refers to folders,
+  catalog entries and installed apps by id; real paths and package names
+  are resolved and re-validated in the main process. Every IPC argument
+  is validated; navigation, new windows, webviews and web permissions
+  are denied; CSP is strict with `connect-src 'none'`.
+- **Permanent delete is deliberate.** Backup checklist + typing **মুছো**.
+  Trash is the default everywhere.
+- **Fixed commands only.** Package work uses allowlisted commands spawned
+  with argument arrays — no shell, no interpolation, no `purge`, no
+  `autoremove`, no `dist-upgrade`, no force options. Mint's own
+  `mintupdate-cli` is preferred for updates so Mint's policy is respected.
 - **Honest limits, stated in the app.** Permanent delete is not secure
-  erase (on SSDs old data may linger); Trash space is freed only when the
-  Trash is emptied; a full-disk wipe needs a bootable USB.
+  erase; Trash space is freed only when emptied; a full-disk wipe needs a
+  bootable USB; the catalog and command guide are curated essential sets,
+  not literally everything in existence.
 
 ## Install and run (Linux Mint)
 
 ### AppImage (no install)
 
-1. Download `SohojClear-1.1.0-linux-x86_64.AppImage`.
+1. Download `SohojClear-1.2.0-linux-x86_64.AppImage`.
 2. Right-click the file → **Properties → Permissions** → tick
    **"Allow executing file as program"**
-   (or run `chmod +x SohojClear-1.1.0-linux-x86_64.AppImage`).
+   (or run `chmod +x SohojClear-1.2.0-linux-x86_64.AppImage`).
 3. Double-click to open.
 
 ### .deb (installs into the menu)
 
-Double-click `SohojClear-1.1.0-linux-amd64.deb` and install, or:
+Double-click `SohojClear-1.2.0-linux-amd64.deb` and install, or:
 
 ```bash
-sudo apt install ./SohojClear-1.1.0-linux-amd64.deb
+sudo apt install ./SohojClear-1.2.0-linux-amd64.deb
 ```
 
-### Mint updates inside the app
-
-Open the **Mint আপডেট** page, press **আপডেট আছে কিনা দেখো**, then
-**সব আপডেট দাও**. This needs an internet connection and your system
-password, which you type into the system's own password window
-(`pkexec`) — the app never sees it. Keep the charger plugged in and do not
-close the app or laptop while updating. A Timeshift snapshot beforehand is
-recommended. If a restart is needed afterwards, the app says so and offers
-a restart button.
+Installing apps and Mint updates from inside the app need an internet
+connection and your system password, typed into the system's own password
+window (`pkexec`) — the app never sees it. Keep the charger plugged in and
+do not close the app while it works. Some tools (for example Docker) need
+a re-login after install; the app says so when relevant.
 
 A full Bangla user guide is in [`docs/sohaj-clear-guide.md`](docs/sohaj-clear-guide.md),
 and the full-disk wipe guide in
@@ -107,7 +133,7 @@ Linux Mint).
 
 ```bash
 npm install        # dependencies, including the Hind Siliguri font
-npm test           # unit tests (fake home under /tmp only)
+npm test           # unit tests (fake home under /tmp only, mocked commands)
 npm run icon       # render build/icon.png from build/icon.svg
 npm run dist:linux # AppImage + .deb into release/
 npm start          # run in development
@@ -120,22 +146,27 @@ Notes:
   and is not committed.
 - The Hind Siliguri Bangla font comes from the
   `@fontsource/hind-siliguri` npm package and is bundled into the packaged
-  app — no internet is needed at runtime.
+  app — no internet is needed at runtime except for install/update.
 - Tests never touch the real home directory or Trash, and never run real
-  `apt`/`pkexec`/`mintupdate-cli` commands (the update runner is mocked).
+  `apt`/`dpkg`/`flatpak`/`snap`/`pkexec` commands (runners are mocked).
 
 ## Project structure
 
 ```
 src/
-  main.js            Electron main process: window + IPC wiring
+  main.js            Electron main process: window, validated IPC, live watching
   preload.js         the only bridge the sandboxed renderer can call
   core/
     safety.js        protected-path rules, scanning, deletion
     storage.js       free-space reporting (fs.statfs)
     trash.js         freedesktop Trash listing / restore / permanent delete
     locations.js     allowlists: personal folders, junk locations
+    watcher.js       real-time folder watching (debounced + safety poll)
+    apps.js          installed apps, safe install/uninstall, protected packages
+    catalog.js       curated one-click install catalog (Bangla)
+    commands.js      Bangla command reference data
     updates.js       Mint/apt update check + install (fixed commands)
+    validate.js      IPC argument validation
     store.js         local JSON stores (activity log, trash records)
   renderer/          Bangla UI (HTML/CSS/JS, inline Lucide-style SVG icons)
 tests/               node:test unit tests

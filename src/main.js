@@ -2,12 +2,25 @@
 /**
  * সহজ ক্লিয়ার (Sohoj Clear) — Electron main process, Linux Mint only.
  *
- * The renderer is sandboxed and never touches the filesystem. It asks
- * for scans and deletions by id; every real path is built here from
- * allowlists (core/locations.js) or from the native file picker, and
- * every deletion is re-validated by core/safety.js before it happens.
+ * The renderer is sandboxed and never touches the filesystem or a
+ * command line. It asks for scans/deletions/installs by id; every
+ * real path and package name is resolved here from allowlists
+ * (core/locations.js, core/catalog.js, the last installed-apps scan)
+ * and re-validated immediately before anything happens.
+ *
+ * Security posture:
+ * - contextIsolation + sandbox, no Node in the renderer, strict CSP.
+ * - Navigation, new windows, webviews and permission requests denied.
+ * - Every IPC channel has an argument validator (core/validate.js)
+ *   and only answers the app's own window.
+ * - Package work uses fixed command allowlists with argument arrays;
+ *   elevation is pkexec/polkit only — the password is never seen.
+ * - No telemetry, no accounts, no network calls of our own. The only
+ *   network traffic is apt/Flatpak/Mint-update at the user's press.
  */
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const {
+  app, BrowserWindow, ipcMain, dialog, shell, clipboard, session,
+} = require('electron');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -18,15 +31,33 @@ const storage = require('./core/storage');
 const trash = require('./core/trash');
 const locations = require('./core/locations');
 const updates = require('./core/updates');
+const appsCore = require('./core/apps');
+const catalogData = require('./core/catalog');
+const commandsData = require('./core/commands');
+const validate = require('./core/validate');
+const { createWatcher } = require('./core/watcher');
 const { createStore } = require('./core/store');
+
+const APP_TITLE = 'সহজ ক্লিয়ার — Sohoj Clear';
 
 let mainWindow = null;
 let store = null;
+let liveWatcher = null;
+let storagePollTimer = null;
+let lastFreeBytes = null;
+// One package operation at a time (install/uninstall/system update).
+let packageBusy = false;
 
 // Paths the user explicitly picked in this session (partial delete).
 // The renderer only ever sends ids back; real paths stay here.
 const pickedItems = new Map();
 let pickCounter = 0;
+
+// Last installed-apps scan, keyed by item key. Uninstall requests are
+// resolved from this cache only — the renderer cannot invent a
+// package name for the main process to remove.
+let installedCache = new Map();
+let installedCacheAt = 0;
 
 function guardOpts() {
   return {
@@ -52,6 +83,19 @@ async function logReport(actionLabel, mode, report) {
     freedSize: report.freedSize,
     movedSize: report.movedSize,
     items: report.deleted.slice(0, 500).map((d) => d.path),
+  });
+}
+
+async function logSimple(actionLabel, mode, ok, itemLabel) {
+  await store.appendLog({
+    time: new Date().toISOString(),
+    action: actionLabel,
+    mode,
+    deletedCount: ok ? 1 : 0,
+    failedCount: ok ? 0 : 1,
+    freedSize: 0,
+    movedSize: 0,
+    items: itemLabel ? [itemLabel] : [],
   });
 }
 
@@ -154,23 +198,169 @@ async function entryForRecord(id) {
   return { record, entry: found && found.available ? found.entry : null };
 }
 
-/* ---------- IPC ---------- */
+/* ---------- installed apps ---------- */
+// Verification fixture (release screenshots on a machine without a
+// real Mint desktop): SOHAJ_DEMO=1 serves a fixed app list.
+// Never reachable from the renderer.
+function demoInstalledApps() {
+  const GB = 1024 ** 3;
+  const MB = 1024 ** 2;
+  const mk = (name, packageName, source, version, sizeBytes, isGui, essential) => {
+    const item = {
+      key: source + ':' + packageName, name, packageName, source, version,
+      sizeBytes, section: '', essential: Boolean(essential), priority: '',
+      isGui, iconName: '', protected: false, protectedReason: null,
+    };
+    if (source === 'apt') {
+      const check = appsCore.checkPackageProtected(item);
+      item.protected = check.protected;
+      item.protectedReason = check.reason;
+    }
+    return item;
+  };
+  const items = [
+    mk('Android Studio', 'com.google.AndroidStudio', 'flatpak', '2024.2', 2.9 * GB, true),
+    mk('LibreOffice', 'libreoffice', 'apt', '24.2.7', 1.4 * GB, true),
+    mk('Visual Studio Code', 'com.visualstudio.code', 'flatpak', '1.96', 890 * MB, true),
+    mk('Blender', 'blender', 'apt', '4.0.2', 780 * MB, true),
+    mk('Firefox', 'firefox', 'apt', '133.0', 310 * MB, true),
+    mk('GIMP', 'gimp', 'apt', '2.10.36', 290 * MB, true),
+    mk('VLC', 'vlc', 'apt', '3.0.20', 120 * MB, true),
+    mk('Git', 'git', 'apt', '2.43.0', 45 * MB, false),
+    mk('Cinnamon', 'cinnamon', 'apt', '6.4.6', 38 * MB, false),
+    mk('systemd', 'systemd', 'apt', '255.4', 16 * MB, false, true),
+    mk('হিসাব নিকাশ', 'hishab-nikash', 'apt', '1.4.8', 12 * MB, true),
+  ];
+  return {
+    ok: true, items,
+    guiCount: items.filter((i) => i.isGui).length,
+    totalCount: items.length,
+    totalSize: items.reduce((s, i) => s + i.sizeBytes, 0),
+    hasFlatpak: true, hasSnap: false,
+  };
+}
+
+async function refreshInstalledCache() {
+  const result = process.env.SOHAJ_DEMO === '1'
+    ? demoInstalledApps()
+    : await appsCore.listInstalledApps({ home: os.homedir() });
+  installedCache = new Map(result.items.map((i) => [i.key, i]));
+  installedCacheAt = Date.now();
+  return result;
+}
+
+async function installedItemsCached() {
+  if (!installedCache.size || Date.now() - installedCacheAt > 60 * 1000) {
+    await refreshInstalledCache();
+  }
+  return Array.from(installedCache.values());
+}
+
+function packageLogSender(event, channel) {
+  return (line) => {
+    if (!event.sender.isDestroyed()) event.sender.send(channel, line);
+  };
+}
+
+/* ---------- real-time updates ---------- */
+function sendLiveChanged(areas) {
+  if (mainWindow && !mainWindow.webContents.isDestroyed()) {
+    mainWindow.webContents.send('live:changed', { areas });
+  }
+}
+
+function startLiveWatching() {
+  const home = os.homedir();
+  const dirs = [];
+  for (const folder of locations.personalFolders(home, (key) => app.getPath(key))) {
+    dirs.push({ id: 'personal', dir: folder.dir });
+  }
+  const td = trashDirs();
+  dirs.push({ id: 'restore', dir: td.filesDir });
+  dirs.push({ id: 'restore', dir: td.infoDir });
+  for (const junk of locations.junkLocations(home, process.env)) {
+    dirs.push({ id: 'junk', dir: junk.dir });
+  }
+  liveWatcher = createWatcher({
+    dirs,
+    debounceMs: 450,
+    pollMs: 20000,
+    onChange: (areas) => sendLiveChanged(areas),
+  });
+
+  // Free space can change without touching watched folders (another
+  // app writing elsewhere): poll statfs slowly and report changes.
+  storagePollTimer = setInterval(async () => {
+    try {
+      const s = await storage.getStorage(home);
+      if (lastFreeBytes !== null && Math.abs(s.free - lastFreeBytes) > 1024 * 1024) {
+        sendLiveChanged(['storage']);
+      }
+      lastFreeBytes = s.free;
+    } catch {
+      // Ignore; the card keeps its last honest numbers.
+    }
+  }, 30000);
+  if (storagePollTimer.unref) storagePollTimer.unref();
+}
+
+/* ---------- IPC (validated, own-window only) ---------- */
+const isAppKey = (v) => typeof v === 'string' && v.length <= 260 &&
+  /^(apt|flatpak|snap):[A-Za-z0-9][A-Za-z0-9._+-]*$/.test(v);
+const optionalWord = (v) => v === undefined || validate.isShortText(v, 32);
+const optionalBool = (v) => v === undefined || validate.isBoolean(v);
+
+function handle(channel, validator, fn) {
+  ipcMain.handle(channel, async (event, payload) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents) {
+      return { error: 'অনুমতি নেই।' };
+    }
+    const frameUrl = event.senderFrame ? event.senderFrame.url : '';
+    if (frameUrl && !frameUrl.startsWith('file://')) {
+      return { error: 'অনুমতি নেই।' };
+    }
+    if (validator) {
+      const result = validator(payload);
+      if (!result.ok) return { error: result.error };
+    }
+    return fn(event, payload);
+  });
+}
+
+const noArgs = (payload) => (payload === undefined
+  ? { ok: true }
+  : { ok: false, error: 'তথ্যের ধরন ঠিক নেই।' });
+const payloadSpec = (spec) => (payload) => validate.validatePayload(payload, spec);
+const idArg = (payload) => (validate.isId(payload)
+  ? { ok: true }
+  : { ok: false, error: 'তথ্য ঠিকমতো পাঠানো হয়নি।' });
+
 function registerIpc() {
-  ipcMain.handle('app:info', () => ({
+  handle('app:info', noArgs, () => ({
     home: os.homedir(),
     version: app.getVersion(),
+    name: 'Sohoj Clear',
   }));
 
-  ipcMain.handle('storage:get', async () => {
+  handle('storage:get', noArgs, async () => {
     try {
-      return await storage.getStorage(os.homedir());
+      const s = await storage.getStorage(os.homedir());
+      lastFreeBytes = s.free;
+      return s;
     } catch {
       return null;
     }
   });
 
+  handle('clipboard:copy', payloadSpec({
+    text: (v) => validate.isShortText(v, 500),
+  }), (_e, payload) => {
+    clipboard.writeText(payload.text);
+    return { ok: true };
+  });
+
   /* ----- হালকা পরিষ্কার (light clean) ----- */
-  ipcMain.handle('junk:scan', async () => {
+  handle('junk:scan', noArgs, async () => {
     const out = [];
     for (const cat of locations.junkLocations(os.homedir(), process.env)) {
       const s = await scanChildren(cat.dir);
@@ -182,53 +372,62 @@ function registerIpc() {
     return out;
   });
 
-  ipcMain.handle('junk:clean', async (_e, ids) => {
-    const cats = locations.junkLocations(os.homedir(), process.env)
-      .filter((c) => Array.isArray(ids) && ids.includes(c.id));
-    const targets = [];
-    for (const cat of cats) {
-      targets.push(...await safety.listChildren(cat.dir));
-      if (cat.alsoCleanDir) targets.push(...await safety.listChildren(cat.alsoCleanDir));
-    }
-    return deleteAndRecord('হালকা পরিষ্কার', targets, 'permanent');
-  });
+  handle('junk:clean',
+    (payload) => (validate.isIdArray(payload, 50)
+      ? { ok: true }
+      : { ok: false, error: 'তথ্য ঠিকমতো পাঠানো হয়নি।' }),
+    async (_e, ids) => {
+      const cats = locations.junkLocations(os.homedir(), process.env)
+        .filter((c) => ids.includes(c.id));
+      const targets = [];
+      for (const cat of cats) {
+        targets.push(...await safety.listChildren(cat.dir));
+        if (cat.alsoCleanDir) targets.push(...await safety.listChildren(cat.alsoCleanDir));
+      }
+      return deleteAndRecord('হালকা পরিষ্কার', targets, 'permanent');
+    });
 
   /* ----- আংশিক মুছে ফেলা (partial delete) ----- */
-  ipcMain.handle('pick:items', async (_e, kind) => {
-    const properties = kind === 'folders'
-      ? ['openDirectory', 'multiSelections']
-      : ['openFile', 'multiSelections'];
-    const res = await dialog.showOpenDialog(mainWindow, {
-      title: kind === 'folders' ? 'মুছার ফোল্ডার বাছো' : 'মুছার ফাইল বাছো',
-      properties,
-    });
-    if (res.canceled) return [];
-    const out = [];
-    for (const p of res.filePaths) {
-      const id = 'pick-' + (++pickCounter);
-      pickedItems.set(id, p);
-      const scan = await safety.scanPath(p);
-      const check = safety.checkProtected(p, guardOpts());
-      out.push({
-        id, path: p, name: path.basename(p) || p,
-        isDirectory: scan.isDirectory, itemCount: scan.itemCount,
-        size: scan.size, exists: scan.exists,
-        protectedReason: check.protected ? check.reason : null,
+  handle('pick:items',
+    (payload) => (validate.isEnum(payload, ['files', 'folders'])
+      ? { ok: true }
+      : { ok: false, error: 'তথ্য ঠিকমতো পাঠানো হয়নি।' }),
+    async (_e, kind) => {
+      const properties = kind === 'folders'
+        ? ['openDirectory', 'multiSelections']
+        : ['openFile', 'multiSelections'];
+      const res = await dialog.showOpenDialog(mainWindow, {
+        title: kind === 'folders' ? 'মুছার ফোল্ডার বাছো' : 'মুছার ফাইল বাছো',
+        properties,
       });
-    }
-    return out;
-  });
+      if (res.canceled) return [];
+      const out = [];
+      for (const p of res.filePaths) {
+        const id = 'pick-' + (++pickCounter);
+        pickedItems.set(id, p);
+        const scan = await safety.scanPath(p);
+        const check = safety.checkProtected(p, guardOpts());
+        out.push({
+          id, path: p, name: path.basename(p) || p,
+          isDirectory: scan.isDirectory, itemCount: scan.itemCount,
+          size: scan.size, exists: scan.exists,
+          protectedReason: check.protected ? check.reason : null,
+        });
+      }
+      return out;
+    });
 
-  ipcMain.handle('pick:delete', async (_e, payload) => {
-    const { ids, mode, confirmWord } = payload || {};
-    if (mode !== 'trash' && mode !== 'permanent') {
-      return { error: 'মোছার ধরন ঠিক নেই।' };
-    }
+  handle('pick:delete', payloadSpec({
+    ids: (v) => validate.isIdArray(v, 1000),
+    mode: (v) => validate.isEnum(v, ['trash', 'permanent']),
+    confirmWord: optionalWord,
+  }), async (_e, payload) => {
+    const { ids, mode, confirmWord } = payload;
     if (mode === 'permanent' && confirmWord !== safety.CONFIRM_WORD) {
       return { error: 'নিশ্চিত করতে “' + safety.CONFIRM_WORD + '” লিখতে হবে।' };
     }
     const targets = [];
-    for (const id of Array.isArray(ids) ? ids : []) {
+    for (const id of ids) {
       if (pickedItems.has(id)) targets.push(pickedItems.get(id));
     }
     if (!targets.length) return { error: 'মুছার জন্য কিছু বাছা হয়নি।' };
@@ -240,7 +439,7 @@ function registerIpc() {
   });
 
   /* ----- সব ব্যক্তিগত ডেটা (personal data, main page) ----- */
-  ipcMain.handle('personal:scan', async () => {
+  handle('personal:scan', noArgs, async () => {
     const folders = [];
     const defs = locations.personalFolders(os.homedir(), (key) => app.getPath(key));
     for (const f of defs) {
@@ -250,13 +449,15 @@ function registerIpc() {
     return { folders };
   });
 
-  ipcMain.handle('personal:delete', async (_e, payload) => {
-    const { folderIds, mode, confirmWord, backupConfirmed } = payload || {};
-    if (mode !== 'trash' && mode !== 'permanent') {
-      return { error: 'মোছার ধরন ঠিক নেই।' };
-    }
+  handle('personal:delete', payloadSpec({
+    folderIds: (v) => validate.isIdArray(v, 20),
+    mode: (v) => validate.isEnum(v, ['trash', 'permanent']),
+    confirmWord: optionalWord,
+    backupConfirmed: optionalBool,
+  }), async (_e, payload) => {
+    const { folderIds, mode, confirmWord, backupConfirmed } = payload;
     const folders = locations.personalFolders(os.homedir(), (key) => app.getPath(key))
-      .filter((f) => Array.isArray(folderIds) && folderIds.includes(f.id));
+      .filter((f) => folderIds.includes(f.id));
     if (!folders.length) return { error: 'কোনো ফোল্ডার বাছা হয়নি।' };
     if (folders.some((f) => path.resolve(f.dir) === path.resolve(os.homedir()))) {
       return { error: 'হোম ফোল্ডার নিজে খালি করা যাবে না।' };
@@ -279,32 +480,23 @@ function registerIpc() {
   });
 
   /* ----- ফেরত আনা (restore from Trash) ----- */
-  ipcMain.handle('restore:list', () => restoreItems());
+  handle('restore:list', noArgs, () => restoreItems());
 
-  ipcMain.handle('restore:item', async (_e, id) => {
+  handle('restore:item', idArg, async (_e, id) => {
     const { record, entry } = await entryForRecord(id);
     if (!record) return { error: 'এই জিনিসটা তালিকায় আর নেই।' };
     if (!entry) return { error: 'Trash-এ এই জিনিসটা আর নেই, ফেরত আনা যাবে না।' };
     try {
       const result = await trash.restoreEntry(entry, guardOpts());
       await store.removeTrashRecord(id);
-      await store.appendLog({
-        time: new Date().toISOString(),
-        action: 'ফেরত আনা',
-        mode: 'restore',
-        deletedCount: 1,
-        failedCount: 0,
-        freedSize: 0,
-        movedSize: record.size,
-        items: [result.restoredPath],
-      });
+      await logSimple('ফেরত আনা', 'restore', true, result.restoredPath);
       return { ok: true, name: record.name, ...result };
     } catch (e) {
       return { error: e.message || safety.friendlyError(e) };
     }
   });
 
-  ipcMain.handle('restore:all', async () => {
+  handle('restore:all', noArgs, async () => {
     const items = await restoreItems();
     const restored = [];
     const failed = [];
@@ -337,7 +529,7 @@ function registerIpc() {
     return { restored, failed };
   });
 
-  ipcMain.handle('restore:permanent', async (_e, id) => {
+  handle('restore:permanent', idArg, async (_e, id) => {
     const { record, entry } = await entryForRecord(id);
     if (!record) return { error: 'এই জিনিসটা তালিকায় আর নেই।' };
     if (!entry) return { error: 'Trash-এ এই জিনিসটা আর নেই।' };
@@ -360,9 +552,10 @@ function registerIpc() {
     }
   });
 
-  ipcMain.handle('restore:permanentAll', async (_e, payload) => {
-    const { confirmWord } = payload || {};
-    if (confirmWord !== safety.CONFIRM_WORD) {
+  handle('restore:permanentAll', payloadSpec({
+    confirmWord: (v) => validate.isShortText(v, 32),
+  }), async (_e, payload) => {
+    if (payload.confirmWord !== safety.CONFIRM_WORD) {
       return { error: 'নিশ্চিত করতে “' + safety.CONFIRM_WORD + '” লিখতে হবে।' };
     }
     const items = await restoreItems();
@@ -396,13 +589,12 @@ function registerIpc() {
     return { ok: true, deletedCount, freedSize, failed };
   });
 
-  /** Remove an unavailable item from the list (its Trash entry is gone). */
-  ipcMain.handle('restore:forget', async (_e, id) => {
+  handle('restore:forget', idArg, async (_e, id) => {
     await store.removeTrashRecord(id);
     return { ok: true };
   });
 
-  ipcMain.handle('restore:clearUnavailable', async () => {
+  handle('restore:clearUnavailable', noArgs, async () => {
     const items = await restoreItems();
     const goneIds = new Set(items.filter((i) => !i.available).map((i) => i.id));
     const records = await store.readTrashRecords();
@@ -410,41 +602,113 @@ function registerIpc() {
     return { ok: true, removed: goneIds.size };
   });
 
-  /* ----- Mint আপডেট (system updates) ----- */
-  // The renderer can only trigger these fixed actions. Commands are
-  // built in core/updates.js from an allowlist; elevation is pkexec's
-  // graphical prompt, so the app never sees the password.
-  function updateLogSender(event) {
-    return (line) => {
-      if (!event.sender.isDestroyed()) event.sender.send('updates:log', line);
+  /* ----- অ্যাপ: বসানো অ্যাপ ও নতুন অ্যাপ বসাও ----- */
+  handle('apps:list', noArgs, async () => refreshInstalledCache());
+
+  handle('catalog:list', noArgs, async () => {
+    const installed = await installedItemsCached();
+    return {
+      categories: catalogData.CATEGORIES,
+      entries: appsCore.annotateCatalog(catalogData.CATALOG, installed),
     };
-  }
-
-  ipcMain.handle('updates:check', async (event, payload) => {
-    const refresh = Boolean(payload && payload.refresh);
-    return updates.checkUpdates({ refresh, onLine: updateLogSender(event) });
   });
 
-  ipcMain.handle('updates:install', async (event) => {
-    const result = await updates.installUpdates({ onLine: updateLogSender(event) });
-    await store.appendLog({
-      time: new Date().toISOString(),
-      action: 'Mint আপডেট',
-      mode: 'update',
-      deletedCount: result.ok ? 1 : 0,
-      failedCount: result.ok ? 0 : 1,
-      freedSize: 0,
-      movedSize: 0,
-      items: [],
+  handle('apps:simulateUninstall', payloadSpec({ key: isAppKey }),
+    async (_e, payload) => {
+      const item = installedCache.get(payload.key);
+      if (!item) return { ok: false, error: { message: 'তালিকাটা পুরনো হয়ে গেছে। আবার খুঁজে দেখো।' } };
+      if (item.protected) {
+        return { ok: false, error: { kind: 'protected', message: item.protectedReason } };
+      }
+      return appsCore.simulateAppAction('uninstall', item, {});
     });
-    return result;
+
+  handle('catalog:simulateInstall', payloadSpec({ id: validate.isId }),
+    async (_e, payload) => {
+      const entry = catalogData.CATALOG.find((c) => c.id === payload.id);
+      if (!entry) return { ok: false, error: { message: 'এই অ্যাপটা তালিকায় নেই।' } };
+      return appsCore.simulateAppAction('install',
+        { source: entry.source, packageName: entry.package, name: entry.name }, {});
+    });
+
+  handle('catalog:install', payloadSpec({ id: validate.isId }),
+    async (event, payload) => {
+      const entry = catalogData.CATALOG.find((c) => c.id === payload.id);
+      if (!entry) return { ok: false, error: { message: 'এই অ্যাপটা তালিকায় নেই।' } };
+      if (packageBusy) {
+        return { ok: false, error: { message: 'আরেকটা বসানো/সরানোর কাজ চলছে। শেষ হলে আবার চেষ্টা করো।' } };
+      }
+      packageBusy = true;
+      try {
+        const result = await appsCore.installApp(entry, {
+          onLine: packageLogSender(event, 'apps:log'),
+        });
+        await logSimple('অ্যাপ বসানো: ' + entry.name, 'install', result.ok, entry.package);
+        await refreshInstalledCache();
+        sendLiveChanged(['apps', 'storage']);
+        return { ...result, note: entry.note || null, name: entry.name };
+      } finally {
+        packageBusy = false;
+      }
+    });
+
+  handle('apps:uninstall', payloadSpec({ key: isAppKey }),
+    async (event, payload) => {
+      const item = installedCache.get(payload.key);
+      if (!item) return { ok: false, error: { message: 'তালিকাটা পুরনো হয়ে গেছে। আবার খুঁজে দেখো।' } };
+      if (packageBusy) {
+        return { ok: false, error: { message: 'আরেকটা বসানো/সরানোর কাজ চলছে। শেষ হলে আবার চেষ্টা করো।' } };
+      }
+      packageBusy = true;
+      try {
+        const result = await appsCore.uninstallApp(item, {
+          onLine: packageLogSender(event, 'apps:log'),
+        });
+        await logSimple('অ্যাপ সরানো: ' + item.name, 'uninstall', result.ok, item.packageName);
+        await refreshInstalledCache();
+        sendLiveChanged(['apps', 'storage']);
+        return { ...result, name: item.name };
+      } finally {
+        packageBusy = false;
+      }
+    });
+
+  /* ----- কমান্ড শেখা (command reference, learning only) ----- */
+  handle('commands:list', noArgs, () => ({
+    categories: commandsData.CATEGORIES,
+    commands: commandsData.COMMANDS,
+  }));
+
+  /* ----- Mint আপডেট (system updates) ----- */
+  handle('updates:check', payloadSpec({ refresh: validate.isBoolean }),
+    async (event, payload) => updates.checkUpdates({
+      refresh: payload.refresh,
+      onLine: packageLogSender(event, 'updates:log'),
+    }));
+
+  handle('updates:install', noArgs, async (event) => {
+    if (packageBusy) {
+      return { ok: false, error: { message: 'আরেকটা বসানো/সরানোর কাজ চলছে। শেষ হলে আবার চেষ্টা করো।' } };
+    }
+    packageBusy = true;
+    try {
+      const result = await updates.installUpdates({
+        onLine: packageLogSender(event, 'updates:log'),
+      });
+      await logSimple('Mint আপডেট', 'update', result.ok, null);
+      await refreshInstalledCache();
+      sendLiveChanged(['apps', 'storage']);
+      return result;
+    } finally {
+      packageBusy = false;
+    }
   });
 
-  ipcMain.handle('updates:restart', async () => updates.restartLaptop({}));
+  handle('updates:restart', noArgs, async () => updates.restartLaptop({}));
 
   /* ----- কাজের ইতিহাস (activity log) ----- */
-  ipcMain.handle('log:list', () => store.readLog());
-  ipcMain.handle('log:clear', async () => {
+  handle('log:list', noArgs, () => store.readLog());
+  handle('log:clear', noArgs, async () => {
     await store.clearLog();
     return true;
   });
@@ -453,11 +717,11 @@ function registerIpc() {
 /* ---------- window ---------- */
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1180,
-    height: 820,
-    minWidth: 920,
-    minHeight: 620,
-    title: 'সহজ ক্লিয়ার — Sohoj Clear',
+    width: 1220,
+    height: 850,
+    minWidth: 940,
+    minHeight: 640,
+    title: APP_TITLE,
     backgroundColor: '#eef4f0',
     autoHideMenuBar: true,
     webPreferences: {
@@ -465,19 +729,35 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      webviewTag: false,
+      allowRunningInsecureContent: false,
     },
   });
+
+  // The app is a single local page: no navigation away, no new
+  // windows, no external content, ever.
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith('file://')) event.preventDefault();
+  });
+  mainWindow.webContents.on('will-attach-webview', (event) => event.preventDefault());
+
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 
-  // Verification hook (used for release screenshots, harmless in normal
-  // use): SOHAJ_SCREENSHOT=/path/out.png captures the UI and quits;
-  // SOHAJ_SCREENSHOT_VIEW=restore opens that page first.
+  // Verification hook (release screenshots, harmless in normal use):
+  // SOHAJ_SCREENSHOT=/path/out.png captures the UI and quits;
+  // SOHAJ_SCREENSHOT_VIEW=apps opens that page first;
+  // SOHAJ_SCREENSHOT_TAB=catalog opens that apps tab.
   if (process.env.SOHAJ_SCREENSHOT) {
     mainWindow.webContents.once('did-finish-load', () => {
-      const view = process.env.SOHAJ_SCREENSHOT_VIEW;
-      const openView = view
-        ? mainWindow.webContents.executeJavaScript(
-          'document.querySelector(\'[data-view="' + view.replace(/[^a-z]/g, '') + '"]\')?.click()')
+      const view = (process.env.SOHAJ_SCREENSHOT_VIEW || '').replace(/[^a-z]/g, '');
+      const tab = (process.env.SOHAJ_SCREENSHOT_TAB || '').replace(/[^a-z]/g, '');
+      const script = [
+        view ? 'document.querySelector(\'[data-view="' + view + '"]\')?.click();' : '',
+        tab ? 'setTimeout(() => document.querySelector(\'[data-apps-tab="' + tab + '"]\')?.click(), 1200);' : '',
+      ].join('');
+      const openView = script
+        ? mainWindow.webContents.executeJavaScript(script)
         : Promise.resolve();
       openView.finally(() => {
         setTimeout(async () => {
@@ -488,21 +768,46 @@ function createWindow() {
             console.error('screenshot failed', e);
           }
           app.quit();
-        }, 3000);
+        }, 4500);
       });
     });
   }
 }
 
-app.whenReady().then(() => {
-  store = createStore(app.getPath('userData'));
-  registerIpc();
-  createWindow();
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
-  });
-});
-
-app.on('window-all-closed', () => {
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
   app.quit();
-});
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+
+  app.whenReady().then(async () => {
+    // Deny every web permission (camera, mic, notifications, …):
+    // this app needs none of them.
+    session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => {
+      callback(false);
+    });
+    session.defaultSession.setPermissionCheckHandler(() => false);
+
+    store = createStore(app.getPath('userData'));
+    registerIpc();
+    createWindow();
+    startLiveWatching();
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  });
+
+  app.on('before-quit', () => {
+    if (liveWatcher) liveWatcher.close();
+    if (storagePollTimer) clearInterval(storagePollTimer);
+  });
+
+  app.on('window-all-closed', () => {
+    app.quit();
+  });
+}

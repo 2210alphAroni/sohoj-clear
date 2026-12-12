@@ -401,6 +401,7 @@ module.exports = {
   parseHeldBack,
   rebootRequired,
   classifyError,
+  combinedOutput,
   runCommand,
   checkUpdates,
   installUpdates,
