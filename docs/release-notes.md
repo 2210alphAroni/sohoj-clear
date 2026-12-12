@@ -53,7 +53,8 @@ exactly where to go, instead of faking buttons.
 ### macOS
 
 - **Apple Silicon (M1/M2/M3/M4)** — `MintKeeper-{{VERSION}}-mac-arm64.dmg`
-- **Intel** — `MintKeeper-{{VERSION}}-mac-x64.dmg`
+
+(An Intel Mac build is not included in this release yet.)
 
 Open the .dmg and drag MintKeeper into Applications.
 
