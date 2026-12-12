@@ -42,9 +42,10 @@ function createWatcher(opts) {
   let timer = null;
   let pollTimer = null;
   let closed = false;
+  let paused = false;
 
   function schedule(id) {
-    if (closed) return;
+    if (closed || paused) return;
     pending.add(id);
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
@@ -97,7 +98,7 @@ function createWatcher(opts) {
 
   if (pollMs > 0) {
     pollTimer = setInterval(() => {
-      if (closed) return;
+      if (closed || paused) return;
       for (const { id, dir } of opts.dirs || []) {
         const now = dirMtime(dir);
         if (now !== mtimes.get(id)) {
@@ -111,6 +112,15 @@ function createWatcher(opts) {
 
   return {
     watchedCount: watchers.length,
+    /** Pause while the window is hidden/minimized: near-zero idle cost. */
+    pause() { paused = true; pending.clear(); if (timer) { clearTimeout(timer); timer = null; } },
+    resume() {
+      if (!paused) return;
+      paused = false;
+      // One catch-up check: report every area once so the UI resyncs.
+      for (const { id } of opts.dirs || []) schedule(id);
+    },
+    get paused() { return paused; },
     close() {
       closed = true;
       if (timer) clearTimeout(timer);

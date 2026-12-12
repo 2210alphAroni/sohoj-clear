@@ -32,13 +32,25 @@ const trash = require('./core/trash');
 const locations = require('./core/locations');
 const updates = require('./core/updates');
 const appsCore = require('./core/apps');
-const catalogData = require('./core/catalog');
-const commandsData = require('./core/commands');
+// Catalog (90 entries) and command guide (200 entries) load lazily on
+// first open, not at startup — cold start stays light.
+let catalogData = null;
+let commandsData = null;
+function loadCatalog() {
+  if (!catalogData) catalogData = require('./core/catalog');
+  return catalogData;
+}
+function loadCommands() {
+  if (!commandsData) commandsData = require('./core/commands');
+  return commandsData;
+}
+const hiddenCore = require('./core/hidden');
 const validate = require('./core/validate');
 const { createWatcher } = require('./core/watcher');
 const { createStore } = require('./core/store');
 
 const APP_TITLE = 'সহজ ক্লিয়ার — Sohoj Clear';
+const PROCESS_STARTED_AT = Date.now();
 
 let mainWindow = null;
 let store = null;
@@ -240,6 +252,63 @@ function demoInstalledApps() {
   };
 }
 
+
+/** Demo hidden-files fixture for screenshots (SOHAJ_DEMO=1 only). */
+function demoHidden() {
+  const GB = 1024 ** 3; const MB = 1024 ** 2;
+  const mk = (rel, category, size, label, description, extra) => ({
+    id: hiddenCore.idForRel(rel), rel, name: rel.split('/').pop(),
+    path: '/home/user/' + rel, category, size, itemCount: 1200,
+    isDirectory: true, clearContents: category === 'safe',
+    container: false, icon: 'folder', label, description,
+    protectedReason: category === 'protected' ? description : null,
+    ...(extra || {}),
+  });
+  const entries = [
+    mk('.cache', 'safe', 2.4 * GB, 'সব অ্যাপের ক্যাশ (.cache)', 'নানা অ্যাপের অস্থায়ী ক্যাশ। মুছলে অ্যাপগুলো দরকারমতো আবার বানিয়ে নেবে।'),
+    mk('.mozilla', 'caution', 1.1 * GB, 'Firefox-এর প্রোফাইল (.mozilla)', 'Firefox-এর বুকমার্ক, ইতিহাস, সেটিং আর সংরক্ষিত লগইন এখানে থাকে।'),
+    mk('.var/app/com.google.AndroidStudio', 'caution', 980 * MB, '.var/app/com.google.AndroidStudio', 'কোনো অ্যাপের সেটিং/ডেটা হতে পারে। মুছলে সেই অ্যাপের সেটিং বা লগইন যেতে পারে।'),
+    mk('.config/google-chrome', 'caution', 760 * MB, '.config/google-chrome', 'কোনো অ্যাপের সেটিং/ডেটা হতে পারে। মুছলে সেই অ্যাপের সেটিং বা লগইন যেতে পারে।'),
+    mk('.npm/_cacache', 'safe', 540 * MB, 'npm ডাউনলোড ক্যাশ', 'Node.js প্যাকেজের ডাউনলোড ক্যাশ। মুছলে দরকারে আবার ডাউনলোড হবে।'),
+    mk('.local/share/Trash', 'safe', 320 * MB, 'Trash (মুছে ফেলা ফাইল)', 'Trash-এ ফেলে রাখা ফাইল। এখান থেকে পরিষ্কার করলে আর ফেরত আনা যাবে না।'),
+    mk('.ssh', 'protected', 48 * 1024, '.ssh', 'এখানে চাবি/পাসওয়ার্ডের মতো গোপন জিনিস থাকে — মুছলে অ্যাকাউন্টে ঢোকা বন্ধ হয়ে যেতে পারে।'),
+    mk('.local/share/keyrings', 'protected', 96 * 1024, '.local/share/keyrings', 'এখানে চাবি/পাসওয়ার্ডের মতো গোপন জিনিস থাকে — মুছলে অ্যাকাউন্টে ঢোকা বন্ধ হয়ে যেতে পারে।'),
+    mk('.config', 'protected', 1.6 * GB, 'সব অ্যাপের সেটিং (.config)', 'প্রায় সব অ্যাপের সেটিং এখানে থাকে। পুরোটা মোছা যাবে না।', { container: true }),
+    mk('.some-old-tool', 'unknown', 210 * MB, '.some-old-tool', 'এটা কীসের, অ্যাপ নিশ্চিত নয়। নিশ্চিত না হলে রেখে দাও।'),
+  ].sort((a, b) => b.size - a.size);
+  const counted = entries.filter((e) => !e.container);
+  const sum = (list) => list.reduce((t, e) => t + e.size, 0);
+  return {
+    entries,
+    totalSize: sum(counted),
+    safeSize: sum(counted.filter((e) => e.category === 'safe')),
+    cautionSize: sum(counted.filter((e) => e.category === 'caution')),
+    protectedSize: sum(counted.filter((e) => e.category === 'protected')),
+    unknownSize: sum(counted.filter((e) => e.category === 'unknown')),
+    scannedAt: new Date().toISOString(),
+  };
+}
+
+/** Demo update-check fixture for screenshots (SOHAJ_DEMO=1 only). */
+function demoUpdateCheck() {
+  const names = ['firefox', 'linux-image-6.8.0-51', 'libreoffice-core', 'cinnamon',
+    'mintupdate', 'python3.12', 'openssl', 'mesa-utils', 'thunderbird', 'vlc',
+    'gimp', 'git', 'curl', 'libssl3', 'systemd', 'network-manager', 'xorg', 'nemo'];
+  const list = names.map((name, i) => ({
+    type: name.startsWith('linux-') ? 'kernel' : (i % 5 === 0 ? 'security' : 'package'),
+    name, newVersion: '2.' + (i + 1) + '.0', currentVersion: '2.' + i + '.0',
+  }));
+  const downloadSize = 420 * 1000 * 1000;
+  return {
+    ok: true, tool: 'mint', updates: list, count: list.length,
+    downloadSize,
+    estimate: updates.estimateUpdate({ count: list.length, downloadSize }),
+    heldBack: [], checkedAt: new Date().toISOString(),
+    refreshError: null, error: null,
+    reboot: { required: false, packages: [] },
+  };
+}
+
 async function refreshInstalledCache() {
   const result = process.env.SOHAJ_DEMO === '1'
     ? demoInstalledApps()
@@ -281,6 +350,11 @@ function startLiveWatching() {
   for (const junk of locations.junkLocations(home, process.env)) {
     dirs.push({ id: 'junk', dir: junk.dir });
   }
+  // Hidden files: top level of home plus the busy containers.
+  dirs.push({ id: 'hidden', dir: home });
+  for (const rel of ['.cache', '.config', '.local/share', '.var/app']) {
+    dirs.push({ id: 'hidden', dir: path.join(home, rel) });
+  }
   liveWatcher = createWatcher({
     dirs,
     debounceMs: 450,
@@ -291,6 +365,7 @@ function startLiveWatching() {
   // Free space can change without touching watched folders (another
   // app writing elsewhere): poll statfs slowly and report changes.
   storagePollTimer = setInterval(async () => {
+    if (mainWindow && (!mainWindow.isVisible() || mainWindow.isMinimized())) return;
     try {
       const s = await storage.getStorage(home);
       if (lastFreeBytes !== null && Math.abs(s.free - lastFreeBytes) > 1024 * 1024) {
@@ -608,8 +683,8 @@ function registerIpc() {
   handle('catalog:list', noArgs, async () => {
     const installed = await installedItemsCached();
     return {
-      categories: catalogData.CATEGORIES,
-      entries: appsCore.annotateCatalog(catalogData.CATALOG, installed),
+      categories: loadCatalog().CATEGORIES,
+      entries: appsCore.annotateCatalog(loadCatalog().CATALOG, installed),
     };
   });
 
@@ -625,7 +700,7 @@ function registerIpc() {
 
   handle('catalog:simulateInstall', payloadSpec({ id: validate.isId }),
     async (_e, payload) => {
-      const entry = catalogData.CATALOG.find((c) => c.id === payload.id);
+      const entry = loadCatalog().CATALOG.find((c) => c.id === payload.id);
       if (!entry) return { ok: false, error: { message: 'এই অ্যাপটা তালিকায় নেই।' } };
       return appsCore.simulateAppAction('install',
         { source: entry.source, packageName: entry.package, name: entry.name }, {});
@@ -633,7 +708,7 @@ function registerIpc() {
 
   handle('catalog:install', payloadSpec({ id: validate.isId }),
     async (event, payload) => {
-      const entry = catalogData.CATALOG.find((c) => c.id === payload.id);
+      const entry = loadCatalog().CATALOG.find((c) => c.id === payload.id);
       if (!entry) return { ok: false, error: { message: 'এই অ্যাপটা তালিকায় নেই।' } };
       if (packageBusy) {
         return { ok: false, error: { message: 'আরেকটা বসানো/সরানোর কাজ চলছে। শেষ হলে আবার চেষ্টা করো।' } };
@@ -673,18 +748,66 @@ function registerIpc() {
       }
     });
 
+  /* ----- সেটিং (theme) ----- */
+  handle('settings:get', noArgs, async () => {
+    const settings = await store.readSettings();
+    return { theme: settings.theme === 'dark' ? 'dark' : 'light' };
+  });
+
+  handle('settings:setTheme', payloadSpec({
+    theme: (v) => validate.isEnum(v, ['light', 'dark']),
+  }), async (_e, payload) => {
+    const settings = await store.readSettings();
+    settings.theme = payload.theme;
+    await store.writeSettings(settings);
+    return { ok: true, theme: payload.theme };
+  });
+
+  /* ----- লুকানো ফাইল (hidden files) ----- */
+  handle('hidden:scan', noArgs, async () => (
+    process.env.SOHAJ_DEMO === '1' ? demoHidden() : hiddenCore.scanHidden(os.homedir())
+  ));
+
+  handle('hidden:delete', payloadSpec({
+    id: validate.isId,
+    mode: (v) => validate.isEnum(v, ['trash', 'permanent']),
+    confirmWord: optionalWord,
+  }), async (_e, payload) => {
+    const rel = hiddenCore.relForId(payload.id);
+    const { category } = hiddenCore.classifyRel(rel || '');
+    if (category === 'protected') {
+      // Refused here and again in core/hidden.js + safety.js.
+      return { error: 'এটা সুরক্ষিত — এই অ্যাপ থেকে মোছা যাবে না।' };
+    }
+    if (category !== 'safe' && payload.mode === 'permanent' &&
+        payload.confirmWord !== safety.CONFIRM_WORD) {
+      return { error: 'নিশ্চিত করতে “' + safety.CONFIRM_WORD + '” লিখতে হবে।' };
+    }
+    const report = await hiddenCore.deleteHidden(payload.id, {
+      ...guardOpts(), mode: payload.mode,
+    });
+    if (report.error) return report;
+    const mode = category === 'safe' ? 'permanent' : payload.mode;
+    if (mode === 'trash') await recordTrashDeletions('লুকানো ফাইল', report);
+    await logReport('লুকানো ফাইল: ' + (report.entry ? report.entry.label : ''), mode, report);
+    sendLiveChanged(['hidden', 'restore', 'storage']);
+    return report;
+  });
+
   /* ----- কমান্ড শেখা (command reference, learning only) ----- */
   handle('commands:list', noArgs, () => ({
-    categories: commandsData.CATEGORIES,
-    commands: commandsData.COMMANDS,
+    categories: loadCommands().CATEGORIES,
+    commands: loadCommands().COMMANDS,
   }));
 
   /* ----- Mint আপডেট (system updates) ----- */
   handle('updates:check', payloadSpec({ refresh: validate.isBoolean }),
-    async (event, payload) => updates.checkUpdates({
-      refresh: payload.refresh,
-      onLine: packageLogSender(event, 'updates:log'),
-    }));
+    async (event, payload) => (process.env.SOHAJ_DEMO === '1'
+      ? demoUpdateCheck()
+      : updates.checkUpdates({
+        refresh: payload.refresh,
+        onLine: packageLogSender(event, 'updates:log'),
+      })));
 
   handle('updates:install', noArgs, async (event) => {
     if (packageBusy) {
@@ -694,6 +817,11 @@ function registerIpc() {
     try {
       const result = await updates.installUpdates({
         onLine: packageLogSender(event, 'updates:log'),
+        onProgress: (progress) => {
+          if (!event.sender.isDestroyed()) {
+            event.sender.send('updates:progress', progress);
+          }
+        },
       });
       await logSimple('Mint আপডেট', 'update', result.ok, null);
       await refreshInstalledCache();
@@ -742,6 +870,19 @@ function createWindow() {
   });
   mainWindow.webContents.on('will-attach-webview', (event) => event.preventDefault());
 
+  // Idle cost near zero: pause watching while hidden/minimized.
+  const pauseLive = () => { if (liveWatcher) liveWatcher.pause(); };
+  const resumeLive = () => { if (liveWatcher) liveWatcher.resume(); };
+  mainWindow.on('hide', pauseLive);
+  mainWindow.on('minimize', pauseLive);
+  mainWindow.on('show', resumeLive);
+  mainWindow.on('restore', resumeLive);
+
+  if (process.env.SOHAJ_PERF) {
+    mainWindow.webContents.once('did-finish-load', () => {
+      console.log('SOHAJ_PERF load-ms=' + (Date.now() - PROCESS_STARTED_AT));
+    });
+  }
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 
   // Verification hook (release screenshots, harmless in normal use):
@@ -752,9 +893,16 @@ function createWindow() {
     mainWindow.webContents.once('did-finish-load', () => {
       const view = (process.env.SOHAJ_SCREENSHOT_VIEW || '').replace(/[^a-z]/g, '');
       const tab = (process.env.SOHAJ_SCREENSHOT_TAB || '').replace(/[^a-z]/g, '');
+      const theme = (process.env.SOHAJ_SCREENSHOT_THEME || '').replace(/[^a-z]/g, '');
+      const action = (process.env.SOHAJ_SCREENSHOT_ACTION || '').replace(/[^a-z]/g, '');
       const script = [
+        theme === 'dark' ? 'setTimeout(() => document.querySelector("#themeToggle")?.click(), 600);' : '',
         view ? 'document.querySelector(\'[data-view="' + view + '"]\')?.click();' : '',
         tab ? 'setTimeout(() => document.querySelector(\'[data-apps-tab="' + tab + '"]\')?.click(), 1200);' : '',
+        action === 'check'
+          ? 'setTimeout(() => document.querySelector("#checkUpdatesBtn")?.click(), 900);' +
+            'setTimeout(() => document.querySelector(".schedule-card")?.scrollIntoView(), 2600);'
+          : '',
       ].join('');
       const openView = script
         ? mainWindow.webContents.executeJavaScript(script)

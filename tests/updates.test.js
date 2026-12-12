@@ -212,3 +212,50 @@ test('installUpdates surfaces a dpkg lock instead of failing silently', async ()
   assert.strictEqual(result.ok, false);
   assert.strictEqual(result.error.kind, 'locked');
 });
+
+test('estimateUpdate: size and count drive a time range with stages', () => {
+  const small = updates.estimateUpdate({ count: 2, downloadSize: 20 * 1000 * 1000 });
+  const big = updates.estimateUpdate({ count: 80, downloadSize: 1500 * 1000 * 1000 });
+  assert.equal(small.stages.length, 4);
+  assert.deepEqual(small.stages.map((s) => s.id),
+    ['refresh', 'download', 'install', 'verify']);
+  assert.ok(small.totalLowSec < small.totalHighSec);
+  assert.ok(big.totalHighSec > small.totalHighSec);
+  assert.ok(big.totalLowSec > small.totalLowSec);
+  // Download stage scales with size at the stated speed assumptions.
+  const dl = big.stages.find((s) => s.id === 'download');
+  assert.equal(dl.lowSec, 150);
+  assert.equal(dl.highSec, 750);
+  assert.match(small.assumptions, /ইন্টারনেট/);
+});
+
+test('estimateUpdate: unknown size is assumed and flagged', () => {
+  const est = updates.estimateUpdate({ count: 10, downloadSize: null });
+  assert.equal(est.sizeAssumed, true);
+  assert.equal(est.downloadSize, null);
+  assert.ok(est.totalHighSec > est.totalLowSec);
+  const zero = updates.estimateUpdate({ count: 0, downloadSize: 0 });
+  assert.ok(zero.totalLowSec > 0);
+});
+
+test('parseProgressLine reads stage and percent from apt output', () => {
+  assert.deepEqual(updates.parseProgressLine('Reading package lists... Done'),
+    { stage: 'refresh', percent: null });
+  assert.deepEqual(updates.parseProgressLine('Get:12 http://archive.ubuntu.com noble/main amd64 firefox [12.3 MB]'),
+    { stage: 'download', percent: null });
+  assert.deepEqual(updates.parseProgressLine('Progress: [ 45%]'),
+    { stage: 'install', percent: 45 });
+  assert.deepEqual(updates.parseProgressLine('Setting up firefox (133.0) ...'),
+    { stage: 'install', percent: null });
+  assert.deepEqual(updates.parseProgressLine('Processing triggers for man-db (2.12) ...'),
+    { stage: 'verify', percent: null });
+  assert.equal(updates.parseProgressLine('some unrelated line'), null);
+});
+
+test('remainingSeconds scales from real progress, else from estimate', () => {
+  assert.equal(updates.remainingSeconds({ elapsedSec: 120, percent: 40 }), 180);
+  assert.equal(updates.remainingSeconds({ elapsedSec: 300, percent: 100 }), 0);
+  assert.equal(
+    updates.remainingSeconds({ elapsedSec: 60, percent: null, estimateHighSec: 600 }), 540);
+  assert.equal(updates.remainingSeconds({ elapsedSec: 10 }), null);
+});

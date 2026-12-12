@@ -50,9 +50,22 @@ Linux Mint আর বসানো অ্যাপ থেকে যায়; ব
   searchable, categorised, each explained in simple Bangla with an example
   and a copy button. Destructive commands carry clear danger warnings.
   Learning only: there is deliberately no run button.
+- **Hidden files (লুকানো ফাইল)** — see how much space accumulated hidden
+  files eat (`.cache`, browser profiles, Flatpak data…), largest first,
+  in four honest categories: safe cache (clearable), app data (caution —
+  settings/logins may go), unknown, and protected/locked (SSH/GPG keys,
+  keyrings, shell startup files, container folders — no delete button,
+  refused again in the main process). Cleaning can never break the OS
+  or lock you out of your accounts.
 - **Mint updates (Mint আপডেট)** — check for Linux Mint system updates and
-  install them from inside the app, with a live progress log, download-size
-  estimate, held-back package reporting and reboot detection.
+  install them from inside the app, with a live progress log, a clear
+  time schedule beside the log (estimated total range and per-stage
+  times before starting; current stage, elapsed and estimated remaining
+  while running; total time taken at the end), download-size estimate,
+  held-back package reporting and reboot detection. The estimate states
+  its assumptions — internet speed changes download time.
+- **Dark / light mode** — one tap in the top bar, remembered across
+  restarts. Same green identity in both.
 - **Full-disk guide** — a step-by-step Bangla guide for wiping the whole
   disk (including Mint) from a bootable USB. Guide only: an app running
   inside Mint cannot wipe its own disk, and this app does not pretend to.

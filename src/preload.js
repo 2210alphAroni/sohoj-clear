@@ -44,10 +44,17 @@ contextBridge.exposeInMainWorld('sohaj', {
 
   listCommands: () => ipcRenderer.invoke('commands:list'),
 
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  setTheme: (theme) => ipcRenderer.invoke('settings:setTheme', { theme }),
+
+  scanHidden: () => ipcRenderer.invoke('hidden:scan'),
+  deleteHidden: (payload) => ipcRenderer.invoke('hidden:delete', payload),
+
   checkUpdates: (payload) => ipcRenderer.invoke('updates:check', payload),
   installUpdates: () => ipcRenderer.invoke('updates:install'),
   restartLaptop: () => ipcRenderer.invoke('updates:restart'),
   onUpdateLog: (callback) => subscribe('updates:log', callback),
+  onUpdateProgress: (callback) => subscribe('updates:progress', callback),
 
   // Real-time: main process reports which areas changed on disk.
   onLiveChanged: (callback) => subscribe('live:changed', callback),

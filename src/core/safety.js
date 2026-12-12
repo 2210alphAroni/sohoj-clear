@@ -95,6 +95,41 @@ function checkProtected(target, opts) {
       };
     }
   }
+  // Hidden-file protection: keys/passwords and shell startup files
+  // must never be deleted, and the container folders themselves
+  // (.config, .local, …) stay — only judged children may go.
+  const relToHome = path.relative(home, resolved).split(path.sep).join('/');
+  const protectedHidden = [
+    '.ssh', '.gnupg', '.pki', '.password-store',
+    '.local/share/keyrings', '.local/share/gvfs-metadata',
+    '.electrum', '.bitcoin', '.ethereum',
+  ];
+  for (const rel of protectedHidden) {
+    if (relToHome === rel || relToHome.startsWith(rel + '/')) {
+      return {
+        protected: true,
+        reason: 'এখানে চাবি/পাসওয়ার্ডের মতো গোপন জিনিস থাকে — সহজ ক্লিয়ার এটা মুছবে না।',
+      };
+    }
+  }
+  const containerHidden = ['.config', '.local', '.local/share', '.var', '.var/app'];
+  if (containerHidden.includes(relToHome)) {
+    return {
+      protected: true,
+      reason: 'এটা মূল ফোল্ডার — পুরোটা মোছা যাবে না। ভেতরের নির্দিষ্ট অংশ বাছো।',
+    };
+  }
+  const shellFiles = [
+    '.bashrc', '.bash_profile', '.bash_login', '.bash_logout',
+    '.profile', '.zshrc', '.zprofile', '.xprofile', '.xsessionrc',
+    '.pam_environment', '.dmrc', '.ICEauthority', '.Xauthority',
+  ];
+  if (shellFiles.includes(relToHome)) {
+    return {
+      protected: true,
+      reason: 'এটা শেল/লগইন চালুর ফাইল — সহজ ক্লিয়ার এটা মুছবে না।',
+    };
+  }
   for (const appDir of opts.appDirs || []) {
     if (!appDir) continue;
     const ad = realPath(appDir);
@@ -135,6 +170,7 @@ async function scanPath(target) {
   result.dirCount = 1;
   result.itemCount = 1;
   const stack = [target];
+  let sinceYield = 0;
   while (stack.length) {
     const dir = stack.pop();
     let entries;
@@ -158,6 +194,13 @@ async function scanPath(target) {
         }
       } catch (e) {
         result.errors.push({ path: full, message: e.message });
+      }
+      // Yield regularly so scanning a huge folder never freezes
+      // the main process (and with it, the whole UI).
+      sinceYield += 1;
+      if (sinceYield >= 1500) {
+        sinceYield = 0;
+        await new Promise((resolve) => setImmediate(resolve));
       }
     }
   }

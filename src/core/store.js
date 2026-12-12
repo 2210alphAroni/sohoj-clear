@@ -5,6 +5,7 @@
  * - activity log   — what was cleaned/deleted, when, how much
  * - trash records  — items this app moved to Trash, so the restore
  *                    page can list and bring them back
+ * - settings       — small preferences (dark/light theme)
  *
  * Everything stays on this computer. Nothing is sent anywhere.
  */
@@ -31,6 +32,7 @@ async function writeJsonArray(file, items) {
 function createStore(userDataDir) {
   const logFile = path.join(userDataDir, 'activity-log.json');
   const trashRecordsFile = path.join(userDataDir, 'trash-records.json');
+  const settingsFile = path.join(userDataDir, 'settings.json');
 
   return {
     logFile,
@@ -75,6 +77,20 @@ function createStore(userDataDir) {
         trashRecordsFile,
         [...newRecords, ...existing].slice(0, MAX_TRASH_RECORDS),
       );
+    },
+
+    async readSettings() {
+      try {
+        const parsed = JSON.parse(await fsp.readFile(settingsFile, 'utf8'));
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch {
+        return {};
+      }
+    },
+
+    async writeSettings(settings) {
+      await fsp.mkdir(path.dirname(settingsFile), { recursive: true });
+      await fsp.writeFile(settingsFile, JSON.stringify(settings, null, 2), 'utf8');
     },
 
     async removeTrashRecord(id) {

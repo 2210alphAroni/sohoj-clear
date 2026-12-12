@@ -65,6 +65,12 @@ const ICONS = {
   activity: '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
   keyboard: '<path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>',
   box: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  eyeOff: '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+  folderLock: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><rect width="8" height="5" x="8" y="13" rx="1"/><path d="M10 13v-1a2 2 0 1 1 4 0v1"/>',
   arrowDownWideNarrow: '<path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="M11 4h10"/><path d="M11 8h7"/><path d="M11 12h4"/>',
 };
 function icon(name) {
@@ -102,6 +108,27 @@ function fmtDate(iso) {
   } catch { return iso; }
 }
 
+const debounceTimers = {};
+function debounce(key, fn, ms) {
+  if (debounceTimers[key]) clearTimeout(debounceTimers[key]);
+  debounceTimers[key] = setTimeout(fn, ms || 160);
+}
+function fmtDuration(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  if (s < 60) return bnDigits(String(s)) + ' সেকেন্ড';
+  const m = Math.floor(s / 60);
+  const rest = s % 60;
+  if (m < 60) {
+    return bnDigits(String(m)) + ' মিনিট' + (rest >= 15 ? ' ' + bnDigits(String(rest)) + ' সেকেন্ড' : '');
+  }
+  const h = Math.floor(m / 60);
+  return bnDigits(String(h)) + ' ঘণ্টা ' + bnDigits(String(m % 60)) + ' মিনিট';
+}
+function fmtRange(lowSec, highSec) {
+  if (highSec - lowSec < 45) return 'প্রায় ' + fmtDuration((lowSec + highSec) / 2);
+  return 'আনুমানিক ' + fmtDuration(lowSec) + ' থেকে ' + fmtDuration(highSec);
+}
+
 /* ---------- state ---------- */
 const state = {
   view: 'personal',
@@ -119,6 +146,12 @@ const state = {
   updateLog: [],       // streamed progress lines
   updateBusy: false,
   updateMessage: '',
+  updateRun: null,     // { startedAt, stage, percent, finishedSec }
+  updateTimer: null,
+  theme: 'light',
+  hidden: null,
+  hiddenBusy: false,
+  hiddenMessage: '',
   // অ্যাপ পাতা
   appsTab: 'installed',
   installed: null,     // { items, guiCount, totalCount, totalSize, ... }
@@ -135,6 +168,10 @@ const state = {
   commands: null,      // { categories, commands }
   commandSearch: '',
   commandCategory: 'all',
+  // Render limits keep long lists light; "আরও দেখাও" grows them.
+  installedLimit: 100,
+  catalogLimit: 48,
+  commandLimit: 60,
   // real-time
   livePending: false,
 };
@@ -150,6 +187,9 @@ const VIEWS = [
   { id: 'partial', icon: 'folderOpen', label: 'আংশিক মুছে ফেলা',
     title: 'আংশিক মুছে ফেলা',
     subtitle: 'নিজে ফাইল বা ফোল্ডার বেছে মুছো। আগে তালিকা ও আকার দেখে নাও।' },
+  { id: 'hidden', icon: 'eyeOff', label: 'লুকানো ফাইল',
+    title: 'লুকানো ফাইল',
+    subtitle: 'জমে থাকা লুকানো ফাইল কতটা জায়গা খাচ্ছে দেখো। নিরাপদ ক্যাশ পরিষ্কার করা যাবে; চাবি-পাসওয়ার্ডের জায়গায় তালা দেওয়া আছে।' },
   { id: 'restore', icon: 'undo', label: 'ফেরত আনা',
     title: 'মুছে ফেলা জিনিস ফেরত আনা',
     subtitle: 'Trash-এ ফেলা জিনিস এখান থেকে আগের জায়গায় ফেরত আনো, বা স্থায়ীভাবে মুছে জায়গা খালি করো।' },
@@ -290,7 +330,7 @@ function confirmModal(opts) {
       resolve(result);
       if (state.livePending) {
         state.livePending = false;
-        setTimeout(() => applyLiveRefresh(['personal', 'junk', 'restore', 'apps', 'storage']), 300);
+        setTimeout(() => applyLiveRefresh(['personal', 'junk', 'restore', 'hidden', 'apps', 'storage']), 300);
       }
     }
     okBtn.onclick = () => close(true);
@@ -368,7 +408,7 @@ function setView(id) {
   $$('#nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === id));
   refreshStorage();
   ({ junk: renderJunk, partial: renderPartial, personal: renderPersonal,
-     restore: renderRestore, apps: renderApps, updates: renderUpdates,
+     restore: renderRestore, hidden: renderHidden, apps: renderApps, updates: renderUpdates,
      commands: renderCommands, guide: renderGuide,
      log: renderLog })[id]();
 }
@@ -408,6 +448,8 @@ async function applyLiveRefresh(areas) {
   } else if (view === 'junk' && areas.includes('junk') && state.junk) {
     state.junk = await window.sohaj.scanJunk();
     if (state.view === 'junk' && !modalOpen()) renderJunk();
+  } else if (view === 'hidden' && areas.includes('hidden')) {
+    if (!modalOpen() && !state.hiddenBusy) renderHidden();
   } else if (view === 'restore' && areas.includes('restore')) {
     if (!modalOpen()) renderRestore();
   } else if (view === 'apps' && areas.includes('apps')) {
@@ -893,6 +935,281 @@ async function renderRestore(messageHtml) {
   };
 }
 
+/* ----- লুকানো ফাইল (hidden files) ----- */
+const HIDDEN_CATEGORY_UI = {
+  safe: { title: 'নিরাপদ ক্যাশ — পরিষ্কার করা যায়', icon: 'sparkles',
+    badge: '<span class="badge badge-ok">' + 'নিরাপদে পরিষ্কার করা যায়</span>',
+    intro: 'এগুলো অস্থায়ী ক্যাশ। পরিষ্কার করলে অ্যাপগুলো দরকারমতো আবার বানিয়ে নেবে — সিস্টেমের কোনো ক্ষতি হবে না।' },
+  caution: { title: 'অ্যাপের ডেটা — সাবধান', icon: 'alert',
+    badge: '<span class="badge badge-amber">সেটিং/লগইন যেতে পারে</span>',
+    intro: 'এগুলোতে অ্যাপের সেটিং, লগইন বা নিজের ডেটা থাকতে পারে। সত্যিই দরকার না হলে মুছো না। মুছলে Trash-এ পাঠানোই নিরাপদ।' },
+  unknown: { title: 'অজানা — নিশ্চিত না হলে রেখে দাও', icon: 'info',
+    badge: '<span class="badge badge-soft">অজানা</span>',
+    intro: 'এগুলো কীসের, অ্যাপ নিশ্চিত নয়। চিনতে না পারলে রেখে দাও — জায়গা খেলেও ভুল করে মোছার চেয়ে রাখা ভালো।' },
+  protected: { title: 'গুরুত্বপূর্ণ — সুরক্ষিত (তালা দেওয়া)', icon: 'lock',
+    badge: '<span class="badge badge-danger">মোছা যাবে না</span>',
+    intro: 'এখানে চাবি, পাসওয়ার্ড আর সিস্টেম চালুর জিনিস থাকে। এগুলো মুছলে অ্যাকাউন্টে ঢোকা বা ল্যাপটপ চালু হওয়াই বন্ধ হয়ে যেতে পারে — তাই এই অ্যাপ থেকে মোছার কোনো উপায় রাখা হয়নি।' },
+};
+
+async function renderHidden() {
+  const el = $('#view');
+  if (!state.hidden) {
+    el.innerHTML = '<div class="card"><p><span class="spinner"></span> লুকানো ফাইল খোঁজা হচ্ছে…</p></div>';
+  }
+  let data;
+  try {
+    data = await window.sohaj.scanHidden();
+  } catch (e) {
+    el.innerHTML = '<div class="card"><div class="notice notice-danger">' + icon('alert') +
+      '<div>লুকানো ফাইল দেখা গেল না। আবার চেষ্টা করো।</div></div>' +
+      '<div class="btn-row"><button class="btn btn-ghost" id="hiddenRetry">' +
+      icon('refresh') + 'আবার দেখো</button></div></div>';
+    const retry = $('#hiddenRetry');
+    if (retry) retry.onclick = () => { state.hidden = null; renderHidden(); };
+    return;
+  }
+  if (state.view !== 'hidden') return;
+  state.hidden = data;
+
+  const maxSize = Math.max(1, ...data.entries.map((e) => e.size));
+  const freeNow = state.storage ? state.storage.free : null;
+  let html = '';
+  if (state.hiddenMessage) html += state.hiddenMessage;
+
+  html += '<div class="card"><h2>' + icon('eyeOff') + ' লুকানো ফাইল কতটা জায়গা খাচ্ছে?</h2>' +
+    '<p>মোট লুকানো ফাইল <strong>' + fmtSize(data.totalSize) + '</strong>। ' +
+    'এর মধ্যে নিরাপদে পরিষ্কার করা যায় <strong>' + fmtSize(data.safeSize) + '</strong>' +
+    (freeNow != null
+      ? ' — পরিষ্কার করলে খালি জায়গা ' + fmtSize(freeNow) + ' থেকে বেড়ে প্রায় ' +
+        fmtSize(freeNow + data.safeSize) + ' হবে'
+      : '') +
+    '। বড়গুলো উপরে আছে। কোনো অ্যাপ খোলা থাকলে তার ক্যাশ পরিষ্কারের আগে অ্যাপটা বন্ধ করে নাও।</p>' +
+    '<div class="btn-row"><button class="btn btn-ghost" id="hiddenRefresh">' +
+    icon('refresh') + 'আবার দেখো</button></div></div>';
+
+  if (!data.entries.length) {
+    html += '<div class="card empty">' + icon('circleCheck') +
+      '<div class="empty-title">কোনো লুকানো ফাইল পাওয়া যায়নি</div>' +
+      '<p>জমে থাকা লুকানো ফাইল নেই — ল্যাপটপ পরিষ্কার আছে।</p></div>';
+  }
+
+  for (const category of ['safe', 'caution', 'unknown', 'protected']) {
+    const items = data.entries.filter((e) => e.category === category);
+    if (!items.length) continue;
+    const ui = HIDDEN_CATEGORY_UI[category];
+    const sectionSize = items.filter((e) => !e.container)
+      .reduce((s, e) => s + e.size, 0);
+    html += '<div class="card"><h2>' + icon(ui.icon) + ' ' + esc(ui.title) + '</h2>' +
+      '<p class="muted">' + esc(ui.intro) + '</p>' +
+      '<p class="muted small" style="margin-top:6px">এই ভাগে মোট প্রায় <strong>' +
+      fmtSize(sectionSize) + '</strong> (' + fmtCount(items.length) + 'টি জিনিস)।</p>' +
+      '<div class="hidden-list">';
+    for (const item of items) {
+      const pct = Math.max(1, Math.round((item.size / maxSize) * 100));
+      let actions = '';
+      if (category === 'safe') {
+        actions = '<button class="btn btn-primary btn-small" data-hidden-clean="' +
+          esc(item.id) + '"' + (state.hiddenBusy || item.size === 0 ? ' disabled' : '') + '>' +
+          icon('sparkles') + 'পরিষ্কার করো</button>';
+      } else if (category === 'caution' || category === 'unknown') {
+        actions = '<button class="btn btn-ghost btn-small" data-hidden-trash="' +
+          esc(item.id) + '"' + (state.hiddenBusy ? ' disabled' : '') + '>' +
+          icon('trash') + 'Trash-এ ফেলো</button>' +
+          '<button class="btn btn-danger-ghost btn-small" data-hidden-permanent="' +
+          esc(item.id) + '"' + (state.hiddenBusy ? ' disabled' : '') + '>' +
+          icon('flame') + 'স্থায়ীভাবে মুছো</button>';
+      } else {
+        actions = '<span class="protected-note">' + icon('lock') + 'তালা দেওয়া</span>';
+      }
+      html += '<div class="hidden-row">' +
+        '<div class="hidden-row-main">' +
+          iconTile(item.icon || 'folder', category === 'protected' ? 'tile-muted' : '') +
+          '<div class="hidden-row-text">' +
+            '<div class="row-name">' + esc(item.label) + ' ' + ui.badge + '</div>' +
+            '<div class="mono-path">~/' + esc(item.rel) + '</div>' +
+            '<p class="hidden-desc">' + esc(item.description) + '</p>' +
+            '<div class="size-bar"><div class="size-bar-fill" style="width:' + pct + '%"></div></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="hidden-row-side">' +
+          '<div class="hidden-size">' + fmtSize(item.size) + '</div>' +
+          '<div class="row-actions">' + actions + '</div>' +
+        '</div>' +
+      '</div>';
+    }
+    html += '</div></div>';
+  }
+
+  el.innerHTML = html;
+  $('#hiddenRefresh').onclick = () => renderHidden();
+
+  const byId = (id) => data.entries.find((e) => e.id === id);
+
+  async function doDelete(item, mode) {
+    state.hiddenBusy = true;
+    renderHidden();
+    let report;
+    try {
+      report = await window.sohaj.deleteHidden({
+        id: item.id, mode,
+        confirmWord: mode === 'permanent' && item.category !== 'safe' ? 'মুছো' : undefined,
+      });
+    } catch (e) {
+      report = { error: 'কাজটা করা গেল না। আবার চেষ্টা করো।' };
+    }
+    state.hiddenBusy = false;
+    if (report.error) {
+      state.hiddenMessage = '<div class="notice notice-danger">' + icon('alert') +
+        '<div>' + esc(report.error) + '</div></div>';
+    } else if (report.alreadyEmpty) {
+      state.hiddenMessage = '<div class="notice notice-ok">' + icon('circleCheck') +
+        '<div><strong>' + esc(item.label) + '</strong> আগেই খালি ছিল — পরিষ্কার করার কিছু নেই।</div></div>';
+    } else {
+      state.hiddenMessage = reportHtml(report, mode);
+    }
+    await refreshStorage();
+    renderHidden();
+  }
+
+  $$('[data-hidden-clean]').forEach((btn) => {
+    btn.onclick = async () => {
+      const item = byId(btn.dataset.hiddenClean);
+      if (!item) return;
+      const ok = await confirmModal({
+        title: 'ক্যাশ পরিষ্কার করবে তো?',
+        bodyHtml: '<p><strong>' + esc(item.label) + '</strong> (' + fmtSize(item.size) +
+          ') পরিষ্কার হবে। ফোল্ডারটা থাকবে, ভেতরের অস্থায়ী ফাইল মুছবে। ' +
+          'অ্যাপগুলো দরকারমতো আবার বানিয়ে নেবে।</p>' +
+          '<p style="margin-top:8px">সংশ্লিষ্ট অ্যাপ খোলা থাকলে আগে বন্ধ করে নাও — ' +
+          'ব্যবহার হচ্ছে এমন ফাইল মোছা যাবে না, সেগুলো তালিকায় জানিয়ে দেওয়া হবে।</p>',
+        confirmLabel: 'হ্যাঁ, পরিষ্কার করো',
+      });
+      if (ok) doDelete(item, 'permanent');
+    };
+  });
+  $$('[data-hidden-trash]').forEach((btn) => {
+    btn.onclick = async () => {
+      const item = byId(btn.dataset.hiddenTrash);
+      if (!item) return;
+      const ok = await confirmModal({
+        title: 'Trash-এ ফেলবে তো?',
+        bodyHtml: '<p><strong>' + esc(item.label) + '</strong> (' + fmtSize(item.size) +
+          ') Trash-এ যাবে।</p>' +
+          '<p style="margin-top:8px">মনে রেখো: এতে অ্যাপের <strong>সেটিং বা লগইন চলে যেতে পারে</strong>। ' +
+          'ভুল হলে “ফেরত আনা” পাতা থেকে ফেরত আনা যাবে, যতক্ষণ Trash খালি না করো।</p>',
+        confirmLabel: 'হ্যাঁ, Trash-এ ফেলো',
+        danger: true,
+      });
+      if (ok) doDelete(item, 'trash');
+    };
+  });
+  $$('[data-hidden-permanent]').forEach((btn) => {
+    btn.onclick = async () => {
+      const item = byId(btn.dataset.hiddenPermanent);
+      if (!item) return;
+      const ok = await confirmModal({
+        title: 'স্থায়ীভাবে মুছবে তো?',
+        bodyHtml: '<p><strong>' + esc(item.label) + '</strong> (' + fmtSize(item.size) +
+          ') স্থায়ীভাবে মুছবে। <strong>ফেরত আনা যাবে না</strong>, আর অ্যাপের সেটিং/লগইনও চলে যেতে পারে।</p>',
+        confirmLabel: 'হ্যাঁ, স্থায়ীভাবে মুছো',
+        danger: true,
+        requireWord: true,
+      });
+      if (ok) doDelete(item, 'permanent');
+    };
+  });
+}
+
+/* ----- Mint আপডেট: সময়ের তালিকা (time schedule) ----- */
+const UPDATE_STAGE_ORDER = ['refresh', 'download', 'install', 'verify'];
+
+function estimateScheduleHtml(estimate, run) {
+  if (!estimate) return '';
+  const currentIdx = run && run.stage ? UPDATE_STAGE_ORDER.indexOf(run.stage) : -1;
+  const finished = run && run.finishedSec != null;
+  const rows = estimate.stages.map((stage, i) => {
+    let stateClass = 'stage-todo';
+    let marker = bnDigits(String(i + 1));
+    if (finished || (currentIdx > i)) { stateClass = 'stage-done'; marker = '✓'; }
+    else if (currentIdx === i) { stateClass = 'stage-current'; marker = '●'; }
+    return '<li class="stage-row ' + stateClass + '">' +
+      '<span class="stage-marker">' + marker + '</span>' +
+      '<span class="stage-label">' + esc(stage.label) + '</span>' +
+      '<span class="stage-time">' + fmtRange(stage.lowSec, stage.highSec) + '</span></li>';
+  }).join('');
+
+  let liveHtml = '';
+  if (run && !finished) {
+    const elapsed = Math.max(0, Math.round((Date.now() - run.startedAt) / 1000));
+    let remaining = null;
+    if (run.percent != null && run.percent >= 5 && run.percent < 100) {
+      remaining = Math.max(5, Math.round(elapsed * (100 - run.percent) / run.percent));
+    } else if (run.percent != null && run.percent >= 100) {
+      remaining = 0;
+    } else {
+      remaining = Math.max(10, estimate.totalHighSec - elapsed);
+    }
+    liveHtml = '<div class="schedule-live">' +
+      '<div><span class="muted">হয়ে গেছে</span><strong id="updateElapsed">' +
+        fmtDuration(elapsed) + '</strong></div>' +
+      '<div><span class="muted">আর লাগতে পারে</span><strong id="updateRemaining">' +
+        'প্রায় ' + fmtDuration(remaining) + '</strong></div>' +
+      (run.percent != null
+        ? '<div><span class="muted">অগ্রগতি</span><strong id="updatePercent">' +
+          bnDigits(String(run.percent)) + '%</strong></div>'
+        : '') +
+      '</div>' +
+      (run.percent != null
+        ? '<div class="storage-bar schedule-bar"><div class="storage-bar-fill" id="updatePercentBar" style="width:' +
+          run.percent + '%"></div></div>'
+        : '');
+  } else if (finished) {
+    liveHtml = '<div class="schedule-live"><div><span class="muted">মোট সময় লেগেছে</span>' +
+      '<strong>' + fmtDuration(run.finishedSec) + '</strong></div></div>';
+  }
+
+  return '<div class="card schedule-card"><h2>' + icon('clock') + ' সময় কত লাগবে?</h2>' +
+    '<p>মোট <strong>' + fmtRange(estimate.totalLowSec, estimate.totalHighSec) + '</strong> লাগতে পারে' +
+    (estimate.downloadSize
+      ? ' · ডাউনলোড হবে প্রায় <strong>' + fmtSize(estimate.downloadSize) + '</strong>'
+      : ' · ডাউনলোডের আকার মাপা যায়নি, প্যাকেজের সংখ্যা থেকে হিসাব করা') +
+    ' · ' + fmtCount(estimate.count) + 'টি প্যাকেজ।</p>' +
+    '<ol class="stage-list">' + rows + '</ol>' +
+    liveHtml +
+    '<p class="muted small" style="margin-top:10px">' + esc(estimate.assumptions) + '</p></div>';
+}
+
+function stopUpdateTimer() {
+  if (state.updateTimer) {
+    clearInterval(state.updateTimer);
+    state.updateTimer = null;
+  }
+}
+function startUpdateTimer() {
+  stopUpdateTimer();
+  state.updateTimer = setInterval(() => {
+    const run = state.updateRun;
+    if (!run || run.finishedSec != null) { stopUpdateTimer(); return; }
+    const elapsedEl = document.querySelector('#updateElapsed');
+    if (!elapsedEl) return;
+    const elapsed = Math.max(0, Math.round((Date.now() - run.startedAt) / 1000));
+    elapsedEl.textContent = fmtDuration(elapsed);
+    const remainingEl = document.querySelector('#updateRemaining');
+    if (remainingEl && state.updateResult && state.updateResult.estimate) {
+      const est = state.updateResult.estimate;
+      let remaining;
+      if (run.percent != null && run.percent >= 5 && run.percent < 100) {
+        remaining = Math.max(5, Math.round(elapsed * (100 - run.percent) / run.percent));
+      } else if (run.percent != null && run.percent >= 100) {
+        remaining = 0;
+      } else {
+        remaining = Math.max(10, est.totalHighSec - elapsed);
+      }
+      remainingEl.textContent = 'প্রায় ' + fmtDuration(remaining);
+    }
+  }, 1000);
+}
+
 /* ----- Mint আপডেট (system updates) ----- */
 function updateTypeBadge(type) {
   if (type === 'security') return '<span class="badge badge-danger">নিরাপত্তা</span>';
@@ -974,10 +1291,17 @@ function renderUpdates() {
     resultHtml += rebootNoticeHtml(r.reboot);
   }
 
-  const logHtml = state.updateLog.length
+  const scheduleHtml = r && r.ok && r.count > 0
+    ? estimateScheduleHtml(r.estimate, state.updateRun)
+    : (state.updateRun && state.updateRun.finishedSec != null && r && r.estimate
+      ? estimateScheduleHtml(r.estimate, state.updateRun) : '');
+  const logCardHtml = state.updateLog.length
     ? '<div class="card"><h2>কাজের লগ</h2><pre class="update-log" id="updateLog">' +
       esc(state.updateLog.join('\n')) + '</pre></div>'
     : '';
+  const logHtml = scheduleHtml && logCardHtml
+    ? '<div class="update-work-grid">' + scheduleHtml + logCardHtml + '</div>'
+    : scheduleHtml + logCardHtml;
 
   el.innerHTML =
     '<div class="card"><h2>Mint-এর আপডেট এই অ্যাপ থেকেই দাও</h2>' +
@@ -1035,7 +1359,9 @@ function renderUpdates() {
     state.updateBusy = true;
     state.updateMessage = '';
     state.updateLog = ['আপডেট শুরু হচ্ছে…'];
+    state.updateRun = { startedAt: Date.now(), stage: 'refresh', percent: null, finishedSec: null };
     renderUpdates();
+    startUpdateTimer();
     let result;
     try {
       result = await window.sohaj.installUpdates();
@@ -1043,16 +1369,29 @@ function renderUpdates() {
       result = { ok: false, error: { message: 'আপডেট দেওয়া গেল না। নিচের লগ দেখো।' } };
     }
     state.updateBusy = false;
+    stopUpdateTimer();
+    if (state.updateRun) {
+      state.updateRun.finishedSec = result.durationSec != null
+        ? result.durationSec
+        : Math.round((Date.now() - state.updateRun.startedAt) / 1000);
+      state.updateRun.stage = 'verify';
+      if (result.ok) state.updateRun.percent = 100;
+    }
     if (result.ok) {
       state.updateMessage = '<div class="notice notice-ok">' + icon('circleCheck') +
-        '<div><strong>আপডেট হয়ে গেছে।</strong>' +
+        '<div><strong>আপডেট হয়ে গেছে।</strong> মোট সময় লেগেছে ' +
+        fmtDuration(state.updateRun ? state.updateRun.finishedSec : 0) + '।' +
         (result.heldBack && result.heldBack.length
           ? ' ' + fmtCount(result.heldBack.length) + 'টি জিনিস Mint আটকে রেখেছে, সেগুলো পরে আসবে।'
           : '') +
         '</div></div>';
       // Refresh the list so the page shows the new state.
+      const prevEstimate = state.updateResult ? state.updateResult.estimate : null;
       try {
         state.updateResult = await window.sohaj.checkUpdates({ refresh: false });
+        if (prevEstimate && !state.updateResult.estimate) {
+          state.updateResult.estimate = prevEstimate;
+        }
       } catch { /* keep the success message */ }
     } else {
       state.updateMessage = '<div class="notice notice-danger">' + icon('alert') +
@@ -1134,7 +1473,7 @@ async function renderInstalledApps() {
     items = [...items].sort((a, b) => a.name.localeCompare(b.name));
   }
   const maxSize = Math.max(1, ...data.items.map((i) => i.sizeBytes || 0));
-  const shown = items.slice(0, 200);
+  const shown = items.slice(0, state.installedLimit);
 
   const rows = shown.map((item) => {
     const sizePct = item.sizeBytes ? Math.max(2, Math.round((item.sizeBytes / maxSize) * 100)) : 0;
@@ -1182,8 +1521,8 @@ async function renderInstalledApps() {
       ? '<table><thead><tr><th>অ্যাপ</th><th>কোথা থেকে</th><th class="num">আকার</th><th class="num">কাজ</th></tr></thead>' +
         '<tbody>' + rows + '</tbody></table>' +
         (items.length > shown.length
-          ? '<p class="muted small" style="margin-top:10px">আরও ' + fmtCount(items.length - shown.length) +
-            'টি আছে — ওপরে খুঁজে বের করো।</p>'
+          ? '<div class="btn-row"><button class="btn btn-ghost btn-small" id="installedMoreBtn">' +
+            'আরও দেখাও (' + fmtCount(items.length - shown.length) + 'টি বাকি)</button></div>'
           : '')
       : '<div class="empty">' + icon('search') +
         '<div class="empty-title">কিছু পাওয়া যায়নি</div>' +
@@ -1193,10 +1532,18 @@ async function renderInstalledApps() {
   const searchInput = $('#installedSearch');
   searchInput.oninput = () => {
     state.installedSearch = searchInput.value;
-    const pos = searchInput.selectionStart;
+    state.installedLimit = 100;
+    debounce('installedSearch', () => {
+      const pos = searchInput.selectionStart;
+      renderInstalledApps();
+      const again = $('#installedSearch');
+      if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+    });
+  };
+  const installedMore = $('#installedMoreBtn');
+  if (installedMore) installedMore.onclick = () => {
+    state.installedLimit += 100;
     renderInstalledApps();
-    const again = $('#installedSearch');
-    if (again) { again.focus(); again.setSelectionRange(pos, pos); }
   };
   $('#showGuiBtn').onclick = () => { state.installedShowAll = false; renderInstalledApps(); };
   $('#showAllBtn').onclick = () => { state.installedShowAll = true; renderInstalledApps(); };
@@ -1298,7 +1645,7 @@ async function renderCatalog() {
       '" data-cat="' + cat.id + '">' + icon(cat.icon || 'package') + esc(cat.label) + '</button>')
     .join('');
 
-  const cards = filtered.map((entry) => {
+  const cards = filtered.slice(0, state.catalogLimit).map((entry) => {
     const cat = categories.find((c) => c.id === entry.category);
     const action = entry.installed
       ? '<span class="badge badge-ok">' + icon('check') + 'বসানো আছে</span>'
@@ -1326,7 +1673,11 @@ async function renderCatalog() {
     '</div>' +
     '<div class="chips">' + chips + '</div>' +
     (filtered.length
-      ? '<div class="app-grid">' + cards + '</div>'
+      ? '<div class="app-grid">' + cards + '</div>' +
+        (filtered.length > state.catalogLimit
+          ? '<div class="btn-row"><button class="btn btn-ghost btn-small" id="catalogMoreBtn">' +
+            'আরও দেখাও (' + fmtCount(filtered.length - state.catalogLimit) + 'টি বাকি)</button></div>'
+          : '')
       : '<div class="empty">' + icon('search') +
         '<div class="empty-title">কিছু পাওয়া যায়নি</div>' +
         '<p>অন্য নামে খুঁজে দেখো।</p></div>') +
@@ -1335,14 +1686,23 @@ async function renderCatalog() {
   const searchInput = $('#catalogSearch');
   searchInput.oninput = () => {
     state.catalogSearch = searchInput.value;
-    const pos = searchInput.selectionStart;
+    state.catalogLimit = 48;
+    debounce('catalogSearch', () => {
+      const pos = searchInput.selectionStart;
+      renderCatalog();
+      const again = $('#catalogSearch');
+      if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+    });
+  };
+  const catalogMore = $('#catalogMoreBtn');
+  if (catalogMore) catalogMore.onclick = () => {
+    state.catalogLimit += 48;
     renderCatalog();
-    const again = $('#catalogSearch');
-    if (again) { again.focus(); again.setSelectionRange(pos, pos); }
   };
   $$('.chip', body).forEach((chip) => {
     chip.onclick = () => {
       state.catalogCategory = chip.dataset.cat;
+      state.catalogLimit = 48;
       renderCatalog();
     };
   });
@@ -1419,7 +1779,7 @@ async function renderCommands() {
       ...(cmd.keywords || [])].join(' ').toLowerCase();
     return haystack.includes(query);
   });
-  const shown = filtered.slice(0, 150);
+  const shown = filtered.slice(0, state.commandLimit);
 
   const chips = [{ id: 'all', label: 'সব', icon: 'terminal' }, ...categories]
     .map((cat) => '<button class="chip' + (state.commandCategory === cat.id ? ' active' : '') +
@@ -1458,8 +1818,8 @@ async function renderCommands() {
     (filtered.length
       ? '<div class="cmd-list">' + rows + '</div>' +
         (filtered.length > shown.length
-          ? '<p class="muted small" style="margin-top:10px">আরও ' + fmtCount(filtered.length - shown.length) +
-            'টি আছে — ওপরে খুঁজে বা ভাগ বেছে ছোট করে নাও।</p>'
+          ? '<div class="btn-row"><button class="btn btn-ghost btn-small" id="commandMoreBtn">' +
+            'আরও দেখাও (' + fmtCount(filtered.length - shown.length) + 'টি বাকি)</button></div>'
           : '')
       : '<div class="empty">' + icon('search') +
         '<div class="empty-title">কিছু পাওয়া যায়নি</div>' +
@@ -1469,14 +1829,23 @@ async function renderCommands() {
   const searchInput = $('#commandSearch');
   searchInput.oninput = () => {
     state.commandSearch = searchInput.value;
-    const pos = searchInput.selectionStart;
+    state.commandLimit = 60;
+    debounce('commandSearch', () => {
+      const pos = searchInput.selectionStart;
+      renderCommands();
+      const again = $('#commandSearch');
+      if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+    });
+  };
+  const commandMore = $('#commandMoreBtn');
+  if (commandMore) commandMore.onclick = () => {
+    state.commandLimit += 60;
     renderCommands();
-    const again = $('#commandSearch');
-    if (again) { again.focus(); again.setSelectionRange(pos, pos); }
   };
   $$('.chip', el).forEach((chip) => {
     chip.onclick = () => {
       state.commandCategory = chip.dataset.cmdCat;
+      state.commandLimit = 60;
       renderCommands();
     };
   });
@@ -1628,7 +1997,18 @@ async function renderLog() {
 }
 
 /* ---------- init ---------- */
-function init() {
+function applyTheme(theme) {
+  state.theme = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = state.theme;
+  const btn = $('#themeToggle');
+  if (btn) {
+    btn.innerHTML = icon(state.theme === 'dark' ? 'sun' : 'moon') +
+      '<span>' + (state.theme === 'dark' ? 'লাইট মোড' : 'ডার্ক মোড') + '</span>';
+    btn.title = state.theme === 'dark' ? 'লাইট মোডে যাও' : 'ডার্ক মোডে যাও';
+  }
+}
+
+async function init() {
   $('#brandIcon').innerHTML = icon('eraser');
   $('#shieldLine').innerHTML = icon('shieldCheck') + '<span>নিরাপদ নিয়ম</span>';
   $('#modalClose').innerHTML = icon('x');
@@ -1636,6 +2016,24 @@ function init() {
     ? '<div class="nav-group">' + esc(v.group) + '</div>'
     : '<button data-view="' + v.id + '">' + icon(v.icon) + esc(v.label) + '</button>')).join('');
   $$('#nav button').forEach((b) => { b.onclick = () => setView(b.dataset.view); });
+  applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+  const themeBtn = $('#themeToggle');
+  if (themeBtn) {
+    themeBtn.onclick = async () => {
+      const next = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      try { await window.sohaj.setTheme(next); } catch { /* theme still applied */ }
+    };
+  }
+  if (window.sohaj.getSettings) {
+    try {
+      const settings = await window.sohaj.getSettings();
+      // Screenshot hook may force dark; a saved choice wins otherwise.
+      if (document.documentElement.dataset.theme !== 'dark' || settings.theme === 'dark') {
+        applyTheme(settings.theme);
+      }
+    } catch { /* default light */ }
+  }
   if (window.sohaj.onUpdateLog) {
     window.sohaj.onUpdateLog((line) => {
       state.updateLog.push(line);
@@ -1645,6 +2043,16 @@ function init() {
         logEl.textContent = state.updateLog.join('\n');
         logEl.scrollTop = logEl.scrollHeight;
       }
+    });
+  }
+  if (window.sohaj.onUpdateProgress) {
+    window.sohaj.onUpdateProgress((progress) => {
+      if (!state.updateRun || state.updateRun.finishedSec != null) return;
+      if (progress.stage) state.updateRun.stage = progress.stage;
+      if (progress.percent != null) {
+        state.updateRun.percent = Math.max(state.updateRun.percent || 0, progress.percent);
+      }
+      if (state.view === 'updates' && !modalOpen()) renderUpdates();
     });
   }
   if (window.sohaj.onAppsLog) {

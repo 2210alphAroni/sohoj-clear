@@ -23,3 +23,4 @@ credentials*
 .DS_Store
 .vscode/
 .idea/
+settings.json

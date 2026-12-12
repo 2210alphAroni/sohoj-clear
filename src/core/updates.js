@@ -288,6 +288,7 @@ async function checkUpdates(deps) {
       ok: false, tool, updates: [], count: 0,
       checkedAt: (d.now ? d.now() : new Date()).toISOString(),
       refreshError,
+      estimate: null,
       error: classifyError(combinedOutput(listed), listed.code),
       reboot: rebootRequired(d.existsFn, d.readFn),
     };
@@ -314,6 +315,7 @@ async function checkUpdates(deps) {
     updates,
     count: updates.length,
     downloadSize,
+    estimate: estimateUpdate({ count: updates.length, downloadSize }),
     heldBack,
     checkedAt: (d.now ? d.now() : new Date()).toISOString(),
     refreshError,
@@ -350,20 +352,29 @@ async function installUpdates(deps) {
   }
 
   if (d.onLine) d.onLine('আপডেট বসানো হচ্ছে… ল্যাপটপ বন্ধ কোরো না, অ্যাপও বন্ধ কোরো না।');
+  const onLine = (line) => {
+    if (d.onLine) d.onLine(line);
+    if (d.onProgress) {
+      const progress = parseProgressLine(line);
+      if (progress) d.onProgress(progress);
+    }
+  };
+  const startedAt = Date.now();
   const result = await runCommand(commands.install, {
-    spawnFn: d.spawnFn, onLine: d.onLine, timeoutMs: 60 * 60 * 1000,
+    spawnFn: d.spawnFn, onLine, timeoutMs: 60 * 60 * 1000,
   });
+  const durationSec = Math.round((Date.now() - startedAt) / 1000);
   const output = combinedOutput(result);
   if (result.timedOut) {
     return {
-      ok: false, tool,
+      ok: false, tool, durationSec,
       error: { kind: 'timeout', message: 'আপডেটে অনেক বেশি সময় লেগে যাচ্ছিল, তাই থামানো হয়েছে। ইন্টারনেট দেখে আবার চেষ্টা করো।' },
       reboot: rebootRequired(d.existsFn, d.readFn),
     };
   }
   if (result.code !== 0) {
     return {
-      ok: false, tool,
+      ok: false, tool, durationSec,
       error: classifyError(output, result.code),
       reboot: rebootRequired(d.existsFn, d.readFn),
     };
@@ -371,10 +382,120 @@ async function installUpdates(deps) {
   return {
     ok: true,
     tool,
+    durationSec,
     heldBack: parseHeldBack(output),
     error: null,
     reboot: rebootRequired(d.existsFn, d.readFn),
   };
+}
+
+/* ---------- time estimate & progress ----------
+ * A clear-cut schedule so the user knows roughly how long the
+ * update will take. It is an honest estimate, not a promise:
+ * download time depends on internet speed, install time grows
+ * with the number of packages.
+ *
+ * Assumptions (stated in the UI):
+ * - Download speed somewhere between 2 and 10 MB/s.
+ * - Installing takes roughly 6–20 seconds per package, plus a
+ *   fixed overhead for triggers and configuration.
+ */
+const STAGES = [
+  { id: 'refresh', label: 'তালিকা হালনাগাদ' },
+  { id: 'download', label: 'ডাউনলোড' },
+  { id: 'install', label: 'বসানো (ইনস্টল)' },
+  { id: 'verify', label: 'শেষ যাচাই ও রিস্টার্ট লাগবে কিনা' },
+];
+
+function estimateUpdate(input) {
+  const count = Math.max(0, Number(input && input.count) || 0);
+  let size = input && input.downloadSize != null ? Number(input.downloadSize) : null;
+  let sizeAssumed = false;
+  if (size == null || Number.isNaN(size) || size < 0) {
+    // No measured size: assume a typical package is a few MB and
+    // widen the range; the UI says the size was not measured.
+    size = count * 6 * 1000 * 1000;
+    sizeAssumed = true;
+  }
+  const MB = 1000 * 1000;
+  const stages = [
+    { id: 'refresh', lowSec: 15, highSec: 60 },
+    {
+      id: 'download',
+      lowSec: Math.max(5, Math.round(size / (10 * MB))),
+      highSec: Math.max(15, Math.round(size / (2 * MB))),
+    },
+    {
+      id: 'install',
+      lowSec: 30 + count * 6,
+      highSec: 60 + count * 20,
+    },
+    { id: 'verify', lowSec: 10, highSec: 40 },
+  ].map((s) => ({
+    ...s,
+    label: (STAGES.find((x) => x.id === s.id) || {}).label || s.id,
+  }));
+  const totalLowSec = stages.reduce((sum, s) => sum + s.lowSec, 0);
+  const totalHighSec = stages.reduce((sum, s) => sum + s.highSec, 0);
+  return {
+    count,
+    downloadSize: input && input.downloadSize != null ? Number(input.downloadSize) : null,
+    sizeAssumed,
+    stages,
+    totalLowSec,
+    totalHighSec,
+    assumptions: 'ইন্টারনেটের গতি অনুযায়ী ডাউনলোডের সময় বদলাতে পারে; ' +
+      'প্যাকেজ বেশি হলে বসাতে সময় বেশি লাগে। এটা আনুমানিক হিসাব, ঠিকঠাক প্রতিশ্রুতি নয়।',
+  };
+}
+
+/**
+ * Read stage/progress from one line of apt/mintupdate output.
+ * Returns { stage, percent } — percent is null when the line does
+ * not carry a trustworthy number.
+ */
+function parseProgressLine(line) {
+  const text = String(line || '');
+  let stage = null;
+  let percent = null;
+
+  const pct = text.match(/(?:Progress:\s*\[\s*(\d{1,3})%|(\d{1,3})%\s*(?:done|complete)?\s*$)/i);
+  if (pct) {
+    const value = Number(pct[1] != null ? pct[1] : pct[2]);
+    if (value >= 0 && value <= 100) percent = value;
+  }
+
+  if (/Reading package lists|Building dependency tree|Reading state information|নতুন তালিকা আনা হচ্ছে/i.test(text)) {
+    stage = 'refresh';
+  } else if (/^Get:\d+|^Hit:\d+|^Ign:\d+|Need to get|Downloading|ডাউনলোড/i.test(text)) {
+    stage = 'download';
+  } else if (/Fetched .* in |Download complete/i.test(text)) {
+    stage = 'install';
+  } else if (/^(Unpacking|Setting up|Preparing to unpack|Updating|Installing|আপডেট বসানো হচ্ছে)/i.test(text)) {
+    stage = 'install';
+  } else if (/Processing triggers for|ldconfig|initramfs|grub|man-db|desktop-file-utils|mime-support/i.test(text)) {
+    stage = 'verify';
+  }
+  if (percent != null && !stage) stage = 'install';
+  if (!stage && percent == null) return null;
+  return { stage, percent };
+}
+
+/**
+ * Estimated seconds remaining while an update runs.
+ * With a real percent, scale from elapsed time; without one, fall
+ * back to the pre-start estimate minus what has already passed.
+ */
+function remainingSeconds(input) {
+  const elapsed = Math.max(0, Number(input && input.elapsedSec) || 0);
+  const percent = input && input.percent != null ? Number(input.percent) : null;
+  if (percent != null && percent >= 5 && percent < 100) {
+    return Math.max(5, Math.round(elapsed * (100 - percent) / percent));
+  }
+  if (percent != null && percent >= 100) return 0;
+  const high = Number(input && input.estimateHighSec) || 0;
+  if (high > 0) return Math.max(10, Math.round(high - elapsed));
+  return null;
 }
 
 /** Restart the laptop (fixed command, confirm happens in the UI). */
@@ -405,5 +526,9 @@ module.exports = {
   runCommand,
   checkUpdates,
   installUpdates,
+  STAGES,
+  estimateUpdate,
+  parseProgressLine,
+  remainingSeconds,
   restartLaptop,
 };

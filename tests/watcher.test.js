@@ -90,3 +90,28 @@ test('watcher survives missing directories and close is idempotent', async () =>
   watcher.close();
   assert.ok(fs.existsSync(os.tmpdir()));
 });
+
+test('watcher pauses when hidden and resyncs on resume', async () => {
+  const callbacks = [];
+  const fakeWatch = (dir, opts, listener) => {
+    fakeWatch.listener = listener;
+    return { on() {}, close() {} };
+  };
+  const watcher = createWatcher({
+    dirs: [{ id: 'hidden', dir: '/tmp/does-not-matter' }],
+    debounceMs: 40,
+    pollMs: 0,
+    watchFn: fakeWatch,
+    statFn: () => ({ mtimeMs: 1 }),
+    onChange: (areas) => callbacks.push(areas),
+  });
+  watcher.pause();
+  assert.equal(watcher.paused, true);
+  fakeWatch.listener('change', 'file');
+  await new Promise((resolve) => setTimeout(resolve, 140));
+  assert.equal(callbacks.length, 0);
+  watcher.resume();
+  await new Promise((resolve) => setTimeout(resolve, 140));
+  assert.deepEqual(callbacks, [['hidden']]);
+  watcher.close();
+});
