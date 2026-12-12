@@ -1,19 +1,24 @@
 # MintKeeper
 
-**Your Linux Mint, cared for.**
+**Your computer, cared for.**
 
 _MintKeeper was formerly সহজ ক্লিয়ার (Sohoj Clear)._
 
-**Linux Mint-এর জন্য নিরাপদ ডেটা পরিষ্কার, অ্যাপ সামলানো ও সিস্টেম আপডেটের অ্যাপ — ১২টি ভাষায়।**
+**Linux Mint, Ubuntu, Windows ও macOS-এর জন্য নিরাপদ ডেটা পরিষ্কার ও অ্যাপ সামলানোর অ্যাপ — ১২টি ভাষায়।**
 
-MintKeeper দিয়ে ল্যাপটপের ব্যক্তিগত ফাইল-ফোল্ডার নিরাপদে মুছে ফেলা যায়,
-কতটা জায়গা খালি আছে সবসময় দেখা যায়, ভুল করে মুছে ফেলা জিনিস Trash থেকে
-ফেরত আনা যায়, বসানো অ্যাপের তালিকা আকারসহ দেখে বড় অ্যাপ সরানো যায়,
-নতুন অ্যাপ এক ক্লিকে বসানো যায় (সফটওয়্যার ইঞ্জিনিয়ারদের টুলসহ),
-Linux Mint-এর আপডেট অ্যাপের ভেতর থেকেই দেওয়া যায়, আর কমান্ডও শেখা যায়।
-মুছার আগে সবসময় তালিকা ও আকার দেখানো হয় — তুমি নিশ্চিত না করলে কিছুই মুছবে না।
-Linux Mint আর বসানো অ্যাপ থেকে যায়; ব্রাউজারের ইতিহাস বা সংরক্ষিত পাসওয়ার্ড
-এই অ্যাপ কখনো মোছে না। **কোনো ডেটা বাইরে যায় না।**
+MintKeeper দিয়ে কম্পিউটারের ব্যক্তিগত ফাইল-ফোল্ডার নিরাপদে মুছে ফেলা যায়,
+কতটা জায়গা খালি আছে সবসময় দেখা যায়, বসানো অ্যাপের তালিকা আকারসহ দেখা যায়,
+আর অ্যাপের জমে থাকা ডেটা (Linux-এ লুকানো ফাইল, Windows-এ AppData,
+macOS-এ Library) পরিষ্কার করা যায়। Linux-এ ভুল করে মুছে ফেলা জিনিস
+Trash থেকে অ্যাপের ভেতরেই ফেরত আনা যায়, নতুন অ্যাপ এক ক্লিকে বসানো যায়
+(সফটওয়্যার ইঞ্জিনিয়ারদের টুলসহ), আর সিস্টেম আপডেটও অ্যাপের ভেতর থেকে
+দেওয়া যায়। মুছার আগে সবসময় তালিকা ও আকার দেখানো হয় — তুমি নিশ্চিত না
+করলে কিছুই মুছবে না। অপারেটিং সিস্টেম আর বসানো অ্যাপ থেকে যায়;
+ব্রাউজারের ইতিহাস বা সংরক্ষিত পাসওয়ার্ড এই অ্যাপ কখনো মোছে না।
+**কোনো ডেটা বাইরে যায় না।**
+
+**Downloads:** [GitHub Releases](https://github.com/2210alphAroni/sohoj-clear/releases/latest)
+— Linux AppImage/.deb, Windows portable/installer, macOS .dmg (arm64 + x64).
 
 <!-- Screenshot: add docs/screenshot.png with the first GitHub release. -->
 
@@ -36,16 +41,21 @@ Linux Mint আর বসানো অ্যাপ থেকে যায়; ব
 - **Partial delete** — pick individual files/folders, preview, delete to
   Trash or permanently.
 - **Restore (ফেরত আনা)** — everything this app moved to Trash is listed with
-  its original location, size and deletion date. Restore it back (never
-  overwriting: a name clash gets a clear " (ফেরত আনা)" suffix), permanently
-  delete single items, or clear the whole Trash. Items emptied elsewhere are
-  shown as no longer restorable.
+  its original location, size and deletion date. On **Linux**, restore it
+  back from inside the app (never overwriting: a name clash gets a clear
+  " (ফেরত আনা)" suffix), permanently delete single items, or clear the whole
+  Trash. On **Windows/macOS** there is no reliable in-app restore contract,
+  so the app keeps the list and honestly points you to the Recycle
+  Bin/Trash itself — no fake buttons.
 - **Installed apps (বসানো অ্যাপ)** — every installed application with its
-  size, biggest first so large apps are easy to spot, with search, sorting
-  and source badges (APT / Flatpak / Snap). Uninstall simulates first and
-  shows exactly what else would be removed and how much space is freed.
-  Essential/system-critical packages are locked and cannot be removed.
-- **Install catalog (নতুন অ্যাপ বসাও)** — one-click install, no commands,
+  size, biggest first so large apps are easy to spot, with search and
+  sorting. On **Linux** (APT / Flatpak / Snap badges) uninstall simulates
+  first and shows exactly what else would be removed and how much space
+  is freed; essential/system-critical packages are locked. On
+  **Windows** (registry uninstall entries) and **macOS** (/Applications
+  bundles) the list is read-only with honest uninstall guidance
+  (Settings → Apps, or move to Trash in Finder).
+- **Install catalog (নতুন অ্যাপ বসাও, Linux)** — one-click install, no commands,
   organised by area: code editors & IDEs, programming languages, databases,
   DevOps, API/network tools, design, office, internet, media, system tools,
   security and games. A curated catalog of 90 verified APT/Flatpak entries
@@ -54,14 +64,16 @@ Linux Mint আর বসানো অ্যাপ থেকে যায়; ব
   searchable, categorised, each explained in simple Bangla with an example
   and a copy button. Destructive commands carry clear danger warnings.
   Learning only: there is deliberately no run button.
-- **Hidden files (লুকানো ফাইল)** — see how much space accumulated hidden
-  files eat (`.cache`, browser profiles, Flatpak data…), largest first,
+- **Hidden files / app data (লুকানো ফাইল / অ্যাপ ডেটা)** — see how much
+  space accumulated app data eats (Linux `.cache`/browser profiles/Flatpak
+  data, Windows AppData, macOS ~/Library), largest first,
   in four honest categories: safe cache (clearable), app data (caution —
   settings/logins may go), unknown, and protected/locked (SSH/GPG keys,
   keyrings, shell startup files, container folders — no delete button,
   refused again in the main process). Cleaning can never break the OS
   or lock you out of your accounts.
-- **Mint updates (Mint আপডেট)** — check for Linux Mint system updates and
+- **System updates (Mint আপডেট / সিস্টেম আপডেট, Linux)** — check for
+  system updates (Mint's own tool on Mint, apt on Ubuntu) and
   install them from inside the app, with a live progress log, a clear
   time schedule beside the log (estimated total range and per-stage
   times before starting; current stage, elapsed and estimated remaining
@@ -70,7 +82,7 @@ Linux Mint আর বসানো অ্যাপ থেকে যায়; ব
   its assumptions — internet speed changes download time.
 - **Dark / light mode** — one tap in the top bar, remembered across
   restarts. Same green identity in both.
-- **Full-disk guide** — a step-by-step Bangla guide for wiping the whole
+- **Full-disk guide (Linux)** — a step-by-step Bangla guide for wiping the whole
   disk (including Mint) from a bootable USB. Guide only: an app running
   inside Mint cannot wipe its own disk, and this app does not pretend to.
 - **Activity log** — what was deleted/restored/installed/uninstalled/updated
@@ -115,23 +127,42 @@ to make mistakes hard:
   bootable USB; the catalog and command guide are curated essential sets,
   not literally everything in existence.
 
-## Install and run (Linux Mint)
+## Install and run
 
-### AppImage (no install)
+Download from [GitHub Releases](https://github.com/2210alphAroni/sohoj-clear/releases/latest).
 
-1. Download `MintKeeper-1.4.0-linux-x86_64.AppImage`.
+### Linux Mint / Ubuntu — AppImage (no install)
+
+1. Download `MintKeeper-1.5.0-linux-x86_64.AppImage`.
 2. Right-click the file → **Properties → Permissions** → tick
    **"Allow executing file as program"**
-   (or run `chmod +x MintKeeper-1.4.0-linux-x86_64.AppImage`).
+   (or run `chmod +x MintKeeper-1.5.0-linux-x86_64.AppImage`).
 3. Double-click to open.
 
-### .deb (installs into the menu)
+### Linux Mint / Ubuntu — .deb (installs into the menu)
 
-Double-click `MintKeeper-1.4.0-linux-amd64.deb` and install, or:
+Double-click `MintKeeper-1.5.0-linux-amd64.deb` and install, or:
 
 ```bash
-sudo apt install ./MintKeeper-1.4.0-linux-amd64.deb
+sudo apt install ./MintKeeper-1.5.0-linux-amd64.deb
 ```
+
+### Windows — portable or installer
+
+- `MintKeeper-1.5.0-windows-x64-portable.exe` — just double-click.
+- `MintKeeper-1.5.0-windows-x64-setup.exe` — normal installer.
+
+Windows may show a SmartScreen box ("Windows protected your PC")
+because the app is not code-signed yet: click **More info → Run anyway**.
+
+### macOS — .dmg
+
+- Apple Silicon: `MintKeeper-1.5.0-mac-arm64.dmg`
+- Intel: `MintKeeper-1.5.0-mac-x64.dmg`
+
+Open the .dmg and drag MintKeeper into Applications. Gatekeeper may
+say the developer cannot be verified (not notarized yet):
+**right-click MintKeeper → Open → Open**, once.
 
 Installing apps and Mint updates from inside the app need an internet
 connection and your system password, typed into the system's own password
@@ -145,22 +176,27 @@ and the full-disk wipe guide in
 
 ## Build from source
 
-Requirements: Node.js 20+ and npm, on Linux (built and tested for
-Linux Mint).
+Requirements: Node.js 20+ and npm. Packages are built per-OS by
+GitHub Actions (`.github/workflows/release.yml`) on every push to
+main; locally, build for your own OS:
 
 ```bash
 npm install        # dependencies, including the Hind Siliguri font
-npm test           # unit tests (fake home under /tmp only, mocked commands)
-npm run icon       # render build/icon.png from build/icon.svg
+npm test           # unit tests (fake homes only, mocked commands)
+npm run icon       # render build/icon.png (1024px) from build/icon.svg
 npm run dist:linux # AppImage + .deb into release/
+npm run dist:win   # Windows portable + NSIS installer (on Windows)
+npm run dist:mac   # macOS .dmg arm64 + x64 (on macOS)
 npm start          # run in development
 ```
 
 Notes:
 
 - `build/icon.svg` is the icon source kept in this repository;
-  `build/icon.png` is generated from it at build time (`npm run icon`)
-  and is not committed.
+  `build/icon.png` is generated from it at build time
+  (`node scripts/make-icon.js`, @resvg/resvg-js, headless on every OS)
+  and is not committed. electron-builder derives the Windows .ico
+  and macOS .icns from that 1024px PNG.
 - The Hind Siliguri Bangla font comes from the
   `@fontsource/hind-siliguri` npm package and is bundled into the packaged
   app — no internet is needed at runtime except for install/update.
@@ -174,15 +210,16 @@ src/
   main.js            Electron main process: window, validated IPC, live watching
   preload.js         the only bridge the sandboxed renderer can call
   core/
+    platform.js      per-OS detection, capabilities, protected areas
     safety.js        protected-path rules, scanning, deletion
     storage.js       free-space reporting (fs.statfs)
-    trash.js         freedesktop Trash listing / restore / permanent delete
+    trash.js         freedesktop Trash listing / restore (Linux) + capability
     locations.js     allowlists: personal folders, junk locations
     watcher.js       real-time folder watching (debounced + safety poll)
-    apps.js          installed apps, safe install/uninstall, protected packages
+    apps.js          installed apps (Linux/Windows/macOS), safe install/uninstall
     catalog.js       curated one-click install catalog (Bangla)
     commands.js      Bangla command reference data
-    updates.js       Mint/apt update check + install (fixed commands)
+    updates.js       Mint/apt update check + install; managed note off Linux
     validate.js      IPC argument validation
     store.js         local JSON stores (activity log, trash records)
   renderer/
@@ -192,13 +229,35 @@ src/
     lang/            one lazy-loaded pack per language
     index.html       page shell, strict CSP
     styles.css       premium theme, dark/light
-tests/               node:test unit tests
-docs/                Bangla user guides
+tests/               node:test unit tests (incl. cross-platform fixtures)
+docs/                Bangla user guides + release notes
+.github/workflows/   release build for Linux/Windows/macOS
 build/icon.svg       app icon source
 scripts/             build helpers (icon generation)
 ```
 
 ## Changelog
+
+### v1.5.0 — Windows, macOS and Ubuntu join Linux Mint
+
+- **Cross-platform**: personal-data clear, light clean, partial
+  delete, free-space card, app-data page (AppData on Windows,
+  ~/Library on macOS), history, dark/light, 12 languages and
+  real-time watching now work on Linux Mint, Ubuntu, Windows and
+  macOS. Protected areas are per-OS (credentials/Keychains/
+  Preferences/system folders locked everywhere).
+- **Honest per-OS limits**: restore-from-app, system updates,
+  install catalog and in-app uninstall are Linux features. On
+  Windows/macOS the app tracks Recycle Bin/Trash records, lists
+  installed apps read-only, and points to Windows Update / Software
+  Update and Settings → Apps / Finder instead of faking buttons.
+  Ubuntu uses the apt fallback with generic "system update" labels.
+- **GitHub Actions release**: every push to main builds Linux
+  AppImage/.deb, Windows portable + NSIS installer and macOS .dmg
+  (arm64 + x64, unsigned) and publishes/updates the GitHub Release.
+  The icon PNG is generated from the SVG on each runner.
+- App id and user-data folder unchanged — settings and history
+  carry over.
 
 ### v1.4.0 — MintKeeper: new name, 12 languages, UX bugfixes
 

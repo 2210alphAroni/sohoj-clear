@@ -6,41 +6,47 @@
  * node:test. Every deletion in the app goes through these checks in the
  * main process, immediately before anything is removed.
  *
- * Linux Mint only: the protected-path rules below are Linux rules.
+ * The protected-path rules are per-OS (core/platform.js): Linux,
+ * Windows and macOS system areas, keys/passwords and container
+ * folders are locked on every platform.
  */
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
+const platformCore = require('./platform');
 
 /** Word the user must type to confirm a permanent deletion. */
 const CONFIRM_WORD = 'মুছো';
 
-/** System directories this app must never delete, or delete inside. */
-const SYSTEM_DIRS = [
-  '/usr', '/etc', '/boot', '/bin', '/sbin', '/lib', '/lib64',
-  '/var', '/opt', '/root', '/proc', '/sys', '/dev', '/snap', '/run',
-];
+/** Linux system directories (see platform.systemDirs for all OSes). */
+const SYSTEM_DIRS = platformCore.systemDirs('linux').map((d) => d.dir);
 
 /** Normalise a path for comparison: absolute, no trailing separator. */
-function norm(p) {
-  let resolved = path.resolve(String(p));
-  if (resolved.length > 1 && resolved.endsWith(path.sep)) {
+function norm(p, P) {
+  const impl = P || path;
+  let resolved = impl.resolve(String(p));
+  const root = impl.parse(resolved).root;
+  if (resolved.length > root.length && resolved.endsWith(impl.sep)) {
     resolved = resolved.slice(0, -1);
   }
   return resolved;
 }
 
-function isSameOrUnder(child, parent) {
-  const c = norm(child);
-  const par = norm(parent);
-  if (c === par) return true;
-  const prefix = par.endsWith(path.sep) ? par : par + path.sep;
-  return c.startsWith(prefix);
+function isSameOrUnder(child, parent, platform) {
+  const P = platform ? platformCore.pathFor(platform) : path;
+  const c = norm(child, P);
+  const par = norm(parent, P);
+  // Windows paths are case-insensitive.
+  const fold = (s) => (P === path.win32 ? s.toLowerCase() : s);
+  if (fold(c) === fold(par)) return true;
+  const prefix = par.endsWith(P.sep) ? par : par + P.sep;
+  return fold(c).startsWith(fold(prefix));
 }
 
-function isAncestorOf(maybeAncestor, target) {
-  return norm(maybeAncestor) !== norm(target) &&
-    isSameOrUnder(target, maybeAncestor);
+function isAncestorOf(maybeAncestor, target, platform) {
+  const P = platform ? platformCore.pathFor(platform) : path;
+  return norm(maybeAncestor, P) !== norm(target, P) &&
+    isSameOrUnder(target, maybeAncestor, platform);
 }
 
 /** Resolve symlinks when the path exists; fall back to the lexical path. */
@@ -57,7 +63,8 @@ function realPath(p) {
  * Decide whether a target may ever be deleted by this app.
  *
  * @param {string} target  Path the user wants to delete.
- * @param {{home: string, appDirs?: string[]}} opts
+ * @param {{home: string, appDirs?: string[], platform?: string,
+ *          env?: object, realPathFn?: Function}} opts
  * @returns {{protected: boolean, reason: string|null}}
  *   `reason` is a plain Bangla explanation when protected.
  */
@@ -65,75 +72,93 @@ function checkProtected(target, opts) {
   if (!target || typeof target !== 'string') {
     return { protected: true, reason: 'কোনো ফাইল বা ফোল্ডার বাছা হয়নি।' };
   }
-  const resolved = realPath(target);
-  const home = realPath(opts.home);
+  const plat = platformCore.normalizePlatform(opts.platform);
+  const P = platformCore.pathFor(plat);
+  // Symlinks are resolved on the real host. When tests exercise a
+  // foreign platform's rules with fixture paths, lexical resolution
+  // is the honest equivalent (there is no such disk to resolve).
+  const resolveReal = opts.realPathFn ||
+    (plat === platformCore.normalizePlatform(process.platform)
+      ? realPath
+      : (p) => P.resolve(String(p)));
+  const resolved = resolveReal(target);
+  const home = resolveReal(opts.home);
+  const fold = (s) => (plat === 'win32' ? s.toLowerCase() : s);
+  const same = (a, b) => fold(norm(a, P)) === fold(norm(b, P));
 
-  if (norm(resolved) === '/') {
+  if (same(resolved, P.parse(resolved).root)) {
     return { protected: true, reason: 'পুরো ড্রাইভের মূল জায়গা মোছা যাবে না।' };
   }
-  if (norm(resolved) === norm(home)) {
+  if (same(resolved, home)) {
     return {
       protected: true,
       reason: 'তোমার হোম ফোল্ডার নিজে মোছা যাবে না। ভেতরের নির্দিষ্ট ফাইল বা ফোল্ডার বাছো।',
     };
   }
-  if (isAncestorOf(resolved, home)) {
+  if (isAncestorOf(resolved, home, plat)) {
     return {
       protected: true,
       reason: 'এই ফোল্ডারের ভেতরে তোমার হোম ফোল্ডার আছে, তাই এটি মোছা যাবে না।',
     };
   }
-  // Other users' homes: under /home but not inside the user's own home.
-  if (isSameOrUnder(resolved, '/home') && !isSameOrUnder(resolved, home)) {
-    return { protected: true, reason: 'অন্য ব্যবহারকারীর ফোল্ডার মোছা যাবে না।' };
+  // Other users' homes: under the users root but not in our own home.
+  const usersRoots = plat === 'linux' ? ['/home']
+    : plat === 'darwin' ? ['/Users']
+    : [P.dirname(home)];
+  for (const root of usersRoots) {
+    if (plat === 'win32' &&
+        !/^(users|home)$/i.test(P.basename(root))) continue;
+    if (isSameOrUnder(resolved, root, plat) &&
+        !isSameOrUnder(resolved, home, plat)) {
+      return { protected: true, reason: 'অন্য ব্যবহারকারীর ফোল্ডার মোছা যাবে না।' };
+    }
   }
-  for (const dir of SYSTEM_DIRS) {
-    if (isSameOrUnder(resolved, dir) || isAncestorOf(resolved, dir)) {
+  for (const entry of platformCore.systemDirs(plat, opts.env)) {
+    const hit = entry.tree
+      ? isSameOrUnder(resolved, entry.dir, plat) ||
+        isAncestorOf(resolved, entry.dir, plat)
+      : same(resolved, entry.dir);
+    if (hit) {
       return {
         protected: true,
         reason: 'এটি সিস্টেমের ফোল্ডার। MintKeeper সিস্টেমের ফাইল মোছে না।',
       };
     }
   }
-  // Hidden-file protection: keys/passwords and shell startup files
-  // must never be deleted, and the container folders themselves
-  // (.config, .local, …) stay — only judged children may go.
-  const relToHome = path.relative(home, resolved).split(path.sep).join('/');
-  const protectedHidden = [
-    '.ssh', '.gnupg', '.pki', '.password-store',
-    '.local/share/keyrings', '.local/share/gvfs-metadata',
-    '.electrum', '.bitcoin', '.ethereum',
-  ];
-  for (const rel of protectedHidden) {
-    if (relToHome === rel || relToHome.startsWith(rel + '/')) {
-      return {
-        protected: true,
-        reason: 'এখানে চাবি/পাসওয়ার্ডের মতো গোপন জিনিস থাকে — MintKeeper এটা মুছবে না।',
-      };
+  // App-data protection: keys/passwords and shell/registry startup
+  // files must never be deleted, and the container folders
+  // themselves (.config, AppData, Library, …) stay — only judged
+  // children may go.
+  const relToHome = P.relative(home, resolved).split(P.sep).join('/');
+  if (relToHome && !relToHome.startsWith('../') && relToHome !== '..') {
+    const relFold = fold(relToHome);
+    const { tree, exact } = platformCore.homeProtected(plat);
+    for (const entry of tree) {
+      const rel = fold(entry.rel);
+      if (relFold === rel || relFold.startsWith(rel + '/')) {
+        return {
+          protected: true,
+          reason: 'এখানে চাবি/পাসওয়ার্ডের মতো গোপন জিনিস থাকে — MintKeeper এটা মুছবে না।',
+        };
+      }
     }
-  }
-  const containerHidden = ['.config', '.local', '.local/share', '.var', '.var/app'];
-  if (containerHidden.includes(relToHome)) {
-    return {
-      protected: true,
-      reason: 'এটা মূল ফোল্ডার — পুরোটা মোছা যাবে না। ভেতরের নির্দিষ্ট অংশ বাছো।',
-    };
-  }
-  const shellFiles = [
-    '.bashrc', '.bash_profile', '.bash_login', '.bash_logout',
-    '.profile', '.zshrc', '.zprofile', '.xprofile', '.xsessionrc',
-    '.pam_environment', '.dmrc', '.ICEauthority', '.Xauthority',
-  ];
-  if (shellFiles.includes(relToHome)) {
-    return {
-      protected: true,
-      reason: 'এটা শেল/লগইন চালুর ফাইল — MintKeeper এটা মুছবে না।',
-    };
+    for (const entry of exact) {
+      if (relFold === fold(entry.rel)) {
+        return {
+          protected: true,
+          reason: entry.kind === 'shell'
+            ? 'এটা শেল/লগইন চালুর ফাইল — MintKeeper এটা মুছবে না।'
+            : entry.kind === 'keys'
+              ? 'এখানে চাবি/পাসওয়ার্ডের মতো গোপন জিনিস থাকে — MintKeeper এটা মুছবে না।'
+              : 'এটা মূল ফোল্ডার — পুরোটা মোছা যাবে না। ভেতরের নির্দিষ্ট অংশ বাছো।',
+        };
+      }
+    }
   }
   for (const appDir of opts.appDirs || []) {
     if (!appDir) continue;
-    const ad = realPath(appDir);
-    if (isSameOrUnder(resolved, ad) || isAncestorOf(resolved, ad)) {
+    const ad = resolveReal(appDir);
+    if (isSameOrUnder(resolved, ad, plat) || isAncestorOf(resolved, ad, plat)) {
       return {
         protected: true,
         reason: 'এখানে MintKeeper অ্যাপ নিজে আছে, তাই এটি মোছা যাবে না।',

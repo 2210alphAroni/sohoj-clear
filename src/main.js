@@ -1,7 +1,11 @@
 'use strict';
 /**
- * MintKeeper — Your Linux Mint, cared for. (formerly সহজ ক্লিয়ার /
- * Sohoj Clear) Electron main process, Linux Mint only.
+ * MintKeeper — Your computer, cared for. (formerly সহজ ক্লিয়ার /
+ * Sohoj Clear) Electron main process for Linux (Mint/Ubuntu),
+ * Windows and macOS. Per-OS capabilities live in core/platform.js:
+ * system updates + install catalog are Linux features, restore-
+ * from-app is Linux-only, and Windows/macOS get honest guidance
+ * instead of fake buttons.
  *
  * The renderer is sandboxed and never touches the filesystem or a
  * command line. It asks for scans/deletions/installs by id; every
@@ -106,11 +110,16 @@ function localizedCommands(code) {
   };
 }
 const hiddenCore = require('./core/hidden');
+const platformCore = require('./core/platform');
 const validate = require('./core/validate');
 const { createWatcher } = require('./core/watcher');
 const { createStore } = require('./core/store');
 
-const APP_TITLE = 'MintKeeper — Your Linux Mint, cared for.';
+const APP_TITLE = 'MintKeeper — Your computer, cared for.';
+const PLATFORM = platformCore.normalizePlatform(process.platform);
+const PLATFORM_INFO = platformCore.platformInfo(PLATFORM, {
+  hasMintupdate: PLATFORM === 'linux' && Boolean(updates.detectMintupdate()),
+});
 const PROCESS_STARTED_AT = Date.now();
 
 let mainWindow = null;
@@ -137,6 +146,8 @@ function guardOpts() {
     home: os.homedir(),
     appDirs: [app.getPath('userData'), app.getAppPath(), process.execPath],
     trashFn: (p) => shell.trashItem(p),
+    platform: PLATFORM,
+    env: process.env,
   };
 }
 
@@ -191,6 +202,10 @@ async function recordTrashDeletions(actionLabel, report) {
     trashName: null,
   }));
   try {
+    // Only Linux has the freedesktop Trash layout to match against.
+    // On Windows/macOS the record alone is kept, and the restore
+    // page honestly points at the Recycle Bin/Trash itself.
+    if (!PLATFORM_INFO.canRestoreInApp) throw new Error('no trash layout');
     const entries = await trash.listTrashEntries(trashDirs());
     const existing = await store.readTrashRecords();
     const claimed = new Set(existing.map((r) => r.trashName).filter(Boolean));
@@ -248,6 +263,22 @@ async function scanChildren(dir) {
 /* ---------- restore page data ---------- */
 async function restoreItems() {
   const records = await store.readTrashRecords();
+  if (!PLATFORM_INFO.canRestoreInApp) {
+    // Windows/macOS: items are in the Recycle Bin/Trash; the app
+    // tracks what it sent there but cannot restore them itself.
+    return records.map((record) => ({
+      id: record.id,
+      name: record.name,
+      originalPath: record.originalPath,
+      size: record.size,
+      itemCount: record.itemCount,
+      deletedAt: record.deletedAt,
+      action: record.action,
+      available: false,
+      inSystemTrash: true,
+      isDirectory: false,
+    }));
+  }
   const entries = await trash.listTrashEntries(trashDirs());
   const matched = trash.matchRecords(records, entries);
   const items = [];
@@ -389,7 +420,9 @@ function demoUpdateCheck() {
 async function refreshInstalledCache() {
   const result = process.env.SOHAJ_DEMO === '1'
     ? demoInstalledApps()
-    : await appsCore.listInstalledApps({ home: os.homedir() });
+    : await appsCore.listInstalledAppsForPlatform(PLATFORM, {
+      home: os.homedir(), env: process.env,
+    });
   installedCache = new Map(result.items.map((i) => [i.key, i]));
   installedCacheAt = Date.now();
   return result;
@@ -418,19 +451,23 @@ function sendLiveChanged(areas) {
 function startLiveWatching() {
   const home = os.homedir();
   const dirs = [];
-  for (const folder of locations.personalFolders(home, (key) => app.getPath(key))) {
+  for (const folder of locations.personalFolders(home, (key) => app.getPath(key), PLATFORM)) {
     dirs.push({ id: 'personal', dir: folder.dir });
   }
-  const td = trashDirs();
-  dirs.push({ id: 'restore', dir: td.filesDir });
-  dirs.push({ id: 'restore', dir: td.infoDir });
-  for (const junk of locations.junkLocations(home, process.env)) {
+  if (PLATFORM_INFO.canRestoreInApp) {
+    const td = trashDirs();
+    dirs.push({ id: 'restore', dir: td.filesDir });
+    dirs.push({ id: 'restore', dir: td.infoDir });
+  } else if (PLATFORM === 'darwin') {
+    dirs.push({ id: 'restore', dir: path.join(home, '.Trash') });
+  }
+  for (const junk of locations.junkLocations(home, process.env, PLATFORM)) {
     dirs.push({ id: 'junk', dir: junk.dir });
   }
-  // Hidden files: top level of home plus the busy containers.
+  // App data: top level of home plus the busy containers per OS.
   dirs.push({ id: 'hidden', dir: home });
-  for (const rel of ['.cache', '.config', '.local/share', '.var/app']) {
-    dirs.push({ id: 'hidden', dir: path.join(home, rel) });
+  for (const rel of platformCore.hiddenWatchRelDirs(PLATFORM)) {
+    dirs.push({ id: 'hidden', dir: path.join(home, ...rel.split('/')) });
   }
   liveWatcher = createWatcher({
     dirs,
@@ -458,7 +495,8 @@ function startLiveWatching() {
 
 /* ---------- IPC (validated, own-window only) ---------- */
 const isAppKey = (v) => typeof v === 'string' && v.length <= 260 &&
-  /^(apt|flatpak|snap):[A-Za-z0-9][A-Za-z0-9._+-]*$/.test(v);
+  (/^(apt|flatpak|snap):[A-Za-z0-9][A-Za-z0-9._+-]*$/.test(v) ||
+   /^(mac|win):\d{1,6}$/.test(v));
 const optionalWord = (v) => v === undefined || validate.isShortText(v, 32);
 const optionalBool = (v) => v === undefined || validate.isBoolean(v);
 
@@ -492,6 +530,15 @@ function registerIpc() {
     home: os.homedir(),
     version: app.getVersion(),
     name: 'MintKeeper',
+    platform: PLATFORM_INFO.platform,
+    osName: PLATFORM_INFO.osName,
+    trashName: PLATFORM_INFO.trashName,
+    canRestoreInApp: PLATFORM_INFO.canRestoreInApp,
+    canSystemUpdate: PLATFORM_INFO.canSystemUpdate,
+    canInstallCatalog: PLATFORM_INFO.canInstallCatalog,
+    canUninstallInApp: PLATFORM_INFO.canUninstallInApp,
+    updateMode: PLATFORM_INFO.updateMode,
+    views: PLATFORM_INFO.views,
   }));
 
   handle('storage:get', noArgs, async () => {
@@ -513,7 +560,7 @@ function registerIpc() {
 
   /* ----- হালকা পরিষ্কার (light clean) ----- */
   handle('junk:scan', noArgs, async () => {
-    const cats = locations.junkLocations(os.homedir(), process.env);
+    const cats = locations.junkLocations(os.homedir(), process.env, PLATFORM);
     return mapLimit(cats, 4, async (cat) => ({
       id: cat.id, label: cat.label, description: cat.description,
       icon: cat.icon, dir: cat.dir, ...(await scanChildren(cat.dir)),
@@ -525,7 +572,7 @@ function registerIpc() {
       ? { ok: true }
       : { ok: false, error: 'তথ্য ঠিকমতো পাঠানো হয়নি।' }),
     async (_e, ids) => {
-      const cats = locations.junkLocations(os.homedir(), process.env)
+      const cats = locations.junkLocations(os.homedir(), process.env, PLATFORM)
         .filter((c) => ids.includes(c.id));
       const targets = [];
       for (const cat of cats) {
@@ -588,7 +635,7 @@ function registerIpc() {
 
   /* ----- সব ব্যক্তিগত ডেটা (personal data, main page) ----- */
   handle('personal:scan', noArgs, async () => {
-    const defs = locations.personalFolders(os.homedir(), (key) => app.getPath(key));
+    const defs = locations.personalFolders(os.homedir(), (key) => app.getPath(key), PLATFORM);
     const folders = await mapLimit(defs, 3, async (f) => ({
       id: f.id, label: f.label, icon: f.icon, dir: f.dir,
       ...(await scanChildren(f.dir)),
@@ -603,7 +650,7 @@ function registerIpc() {
     backupConfirmed: optionalBool,
   }), async (_e, payload) => {
     const { folderIds, mode, confirmWord, backupConfirmed } = payload;
-    const folders = locations.personalFolders(os.homedir(), (key) => app.getPath(key))
+    const folders = locations.personalFolders(os.homedir(), (key) => app.getPath(key), PLATFORM)
       .filter((f) => folderIds.includes(f.id));
     if (!folders.length) return { error: 'কোনো ফোল্ডার বাছা হয়নি।' };
     if (folders.some((f) => path.resolve(f.dir) === path.resolve(os.homedir()))) {
@@ -629,7 +676,14 @@ function registerIpc() {
   /* ----- ফেরত আনা (restore from Trash) ----- */
   handle('restore:list', noArgs, () => restoreItems());
 
+  const restoreUnavailable = () => ({
+    error: PLATFORM === 'win32'
+      ? 'এই অ্যাপ থেকে সরাসরি ফেরত আনা যায় না। জিনিসটা Recycle Bin-এ আছে — সেখান থেকে ফেরত আনো।'
+      : 'এই অ্যাপ থেকে সরাসরি ফেরত আনা যায় না। জিনিসটা Trash-এ আছে — সেখান থেকে ফেরত আনো।',
+  });
+
   handle('restore:item', idArg, async (_e, id) => {
+    if (!PLATFORM_INFO.canRestoreInApp) return restoreUnavailable();
     const { record, entry } = await entryForRecord(id);
     if (!record) return { error: 'এই জিনিসটা তালিকায় আর নেই।' };
     if (!entry) return { error: 'Trash-এ এই জিনিসটা আর নেই, ফেরত আনা যাবে না।' };
@@ -644,6 +698,7 @@ function registerIpc() {
   });
 
   handle('restore:all', noArgs, async () => {
+    if (!PLATFORM_INFO.canRestoreInApp) return { restored: [], failed: [] };
     const items = await restoreItems();
     const restored = [];
     const failed = [];
@@ -677,6 +732,7 @@ function registerIpc() {
   });
 
   handle('restore:permanent', idArg, async (_e, id) => {
+    if (!PLATFORM_INFO.canRestoreInApp) return restoreUnavailable();
     const { record, entry } = await entryForRecord(id);
     if (!record) return { error: 'এই জিনিসটা তালিকায় আর নেই।' };
     if (!entry) return { error: 'Trash-এ এই জিনিসটা আর নেই।' };
@@ -702,6 +758,7 @@ function registerIpc() {
   handle('restore:permanentAll', payloadSpec({
     confirmWord: (v) => validate.isShortText(v, 32),
   }), async (_e, payload) => {
+    if (!PLATFORM_INFO.canRestoreInApp) return restoreUnavailable();
     if (payload.confirmWord !== safety.CONFIRM_WORD) {
       return { error: 'নিশ্চিত করতে “' + safety.CONFIRM_WORD + '” লিখতে হবে।' };
     }
@@ -742,6 +799,9 @@ function registerIpc() {
   });
 
   handle('restore:clearUnavailable', noArgs, async () => {
+    // Off Linux every record looks "unavailable" to the app, but the
+    // items may still sit in the Recycle Bin/Trash — never bulk-clear.
+    if (!PLATFORM_INFO.canRestoreInApp) return { ok: true, removed: 0 };
     const items = await restoreItems();
     const goneIds = new Set(items.filter((i) => !i.available).map((i) => i.id));
     const records = await store.readTrashRecords();
@@ -752,9 +812,15 @@ function registerIpc() {
   /* ----- অ্যাপ: বসানো অ্যাপ ও নতুন অ্যাপ বসাও ----- */
   handle('apps:list', noArgs, async () => refreshInstalledCache());
 
+  const linuxOnlyAppAction = () => ({
+    ok: false,
+    error: { kind: 'unsupported', message: 'এই কাজটা শুধু Linux-এ করা যায়।' },
+  });
+
   handle('catalog:list', payloadSpec({
     lang: (v) => LANG_CODES.includes(v),
   }), async (_e, payload) => {
+    if (!PLATFORM_INFO.canInstallCatalog) return { categories: [], entries: [] };
     const installed = await installedItemsCached();
     const localized = localizedCatalog(payload.lang);
     return {
@@ -765,6 +831,7 @@ function registerIpc() {
 
   handle('apps:simulateUninstall', payloadSpec({ key: isAppKey }),
     async (_e, payload) => {
+      if (!PLATFORM_INFO.canUninstallInApp) return linuxOnlyAppAction();
       const item = installedCache.get(payload.key);
       if (!item) return { ok: false, error: { message: 'তালিকাটা পুরনো হয়ে গেছে। আবার খুঁজে দেখো।' } };
       if (item.protected) {
@@ -775,6 +842,7 @@ function registerIpc() {
 
   handle('catalog:simulateInstall', payloadSpec({ id: validate.isId }),
     async (_e, payload) => {
+      if (!PLATFORM_INFO.canInstallCatalog) return linuxOnlyAppAction();
       const entry = loadCatalog().CATALOG.find((c) => c.id === payload.id);
       if (!entry) return { ok: false, error: { message: 'এই অ্যাপটা তালিকায় নেই।' } };
       return appsCore.simulateAppAction('install',
@@ -783,6 +851,7 @@ function registerIpc() {
 
   handle('catalog:install', payloadSpec({ id: validate.isId }),
     async (event, payload) => {
+      if (!PLATFORM_INFO.canInstallCatalog) return linuxOnlyAppAction();
       const entry = loadCatalog().CATALOG.find((c) => c.id === payload.id);
       if (!entry) return { ok: false, error: { message: 'এই অ্যাপটা তালিকায় নেই।' } };
       if (packageBusy) {
@@ -804,6 +873,7 @@ function registerIpc() {
 
   handle('apps:uninstall', payloadSpec({ key: isAppKey }),
     async (event, payload) => {
+      if (!PLATFORM_INFO.canUninstallInApp) return linuxOnlyAppAction();
       const item = installedCache.get(payload.key);
       if (!item) return { ok: false, error: { message: 'তালিকাটা পুরনো হয়ে গেছে। আবার খুঁজে দেখো।' } };
       if (packageBusy) {
@@ -859,13 +929,13 @@ function registerIpc() {
     if (!payload.force) {
       if (hiddenCache) return hiddenCache;
       const persisted = await store.readHiddenCache();
-      if (persisted) {
+      if (persisted && (!persisted.platform || persisted.platform === PLATFORM)) {
         hiddenCache = persisted;
         return persisted;
       }
       return null;
     }
-    const data = await hiddenCore.scanHidden(os.homedir());
+    const data = await hiddenCore.scanHidden(os.homedir(), PLATFORM);
     hiddenCache = data;
     await store.writeHiddenCache(data);
     return data;
@@ -877,7 +947,7 @@ function registerIpc() {
     confirmWord: optionalWord,
   }), async (_e, payload) => {
     const rel = hiddenCore.relForId(payload.id);
-    const { category } = hiddenCore.classifyRel(rel || '');
+    const { category } = hiddenCore.classifyRel(rel || '', PLATFORM);
     if (category === 'protected') {
       // Refused here and again in core/hidden.js + safety.js.
       return { error: 'এটা সুরক্ষিত — এই অ্যাপ থেকে মোছা যাবে না।' };
@@ -905,14 +975,28 @@ function registerIpc() {
 
   /* ----- Mint আপডেট (system updates) ----- */
   handle('updates:check', payloadSpec({ refresh: validate.isBoolean }),
-    async (event, payload) => (process.env.SOHAJ_DEMO === '1'
-      ? demoUpdateCheck()
-      : updates.checkUpdates({
-        refresh: payload.refresh,
-        onLine: packageLogSender(event, 'updates:log'),
-      })));
+    async (event, payload) => {
+      if (!PLATFORM_INFO.canSystemUpdate) {
+        return {
+          ok: false, tool: 'managed', updates: [], count: 0,
+          checkedAt: new Date().toISOString(), refreshError: null,
+          estimate: null,
+          error: { kind: 'managed', message: 'সিস্টেম আপডেট Windows/macOS নিজেই সামলায়।' },
+          reboot: { required: false, packages: [] },
+        };
+      }
+      return process.env.SOHAJ_DEMO === '1'
+        ? demoUpdateCheck()
+        : updates.checkUpdates({
+          refresh: payload.refresh,
+          onLine: packageLogSender(event, 'updates:log'),
+        });
+    });
 
   handle('updates:install', noArgs, async (event) => {
+    if (!PLATFORM_INFO.canSystemUpdate) {
+      return { ok: false, error: { kind: 'managed', message: 'সিস্টেম আপডেট Windows/macOS নিজেই সামলায়।' } };
+    }
     if (packageBusy) {
       return { ok: false, error: { message: 'আরেকটা বসানো/সরানোর কাজ চলছে। শেষ হলে আবার চেষ্টা করো।' } };
     }
@@ -926,7 +1010,8 @@ function registerIpc() {
           }
         },
       });
-      await logSimple('Mint আপডেট', 'update', result.ok, null);
+      await logSimple(PLATFORM_INFO.updateMode === 'mint' ? 'Mint আপডেট' : 'সিস্টেম আপডেট',
+        'update', result.ok, null);
       await refreshInstalledCache();
       sendLiveChanged(['apps', 'storage']);
       return result;
@@ -935,7 +1020,9 @@ function registerIpc() {
     }
   });
 
-  handle('updates:restart', noArgs, async () => updates.restartLaptop({}));
+  handle('updates:restart', noArgs, async () => (PLATFORM_INFO.canSystemUpdate
+    ? updates.restartLaptop({})
+    : { ok: false }));
 
   /* ----- কাজের ইতিহাস (activity log) ----- */
   handle('log:list', noArgs, () => store.readLog());
@@ -1072,6 +1159,6 @@ if (!gotLock) {
   });
 
   app.on('window-all-closed', () => {
-    app.quit();
+    if (PLATFORM !== 'darwin') app.quit();
   });
 }

@@ -1,5 +1,9 @@
 'use strict';
 /**
+ * Legacy Electron-based icon renderer. Prefer scripts/make-icon.js
+ * (node scripts/make-icon.js): headless, cross-platform, 1024×1024,
+ * and what CI uses. This file is kept only as a fallback.
+ *
  * Render build/icon.png (512×512) from build/icon.svg.
  *
  * The SVG is the source of truth kept in the repository; the PNG is a

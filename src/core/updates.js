@@ -15,6 +15,7 @@
  */
 const fs = require('node:fs');
 const { spawn } = require('node:child_process');
+const platformCore = require('./platform');
 
 const PKEXEC = '/usr/bin/pkexec';
 const APT = '/usr/bin/apt';
@@ -30,6 +31,19 @@ const COMMAND_ENV = {
   LC_ALL: 'C.UTF-8',
   PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
 };
+
+/**
+ * Which update path applies: 'mint' (Mint's own tool, policy
+ * respected), 'apt' (generic Ubuntu/Debian fallback when
+ * mintupdate-cli is absent — the page is labelled generically), or
+ * 'managed' (Windows/macOS update themselves; the app only explains
+ * where, it never touches system updates there).
+ */
+function updateMode(platform, existsFn) {
+  const plat = platformCore.normalizePlatform(platform);
+  if (plat !== 'linux') return 'managed';
+  return detectMintupdate(existsFn) ? 'mint' : 'apt';
+}
 
 /** Find mintupdate-cli if Mint's update tool is installed. */
 function detectMintupdate(existsFn) {
@@ -509,6 +523,7 @@ async function restartLaptop(deps) {
 }
 
 module.exports = {
+  updateMode,
   PKEXEC,
   APT,
   APT_GET,

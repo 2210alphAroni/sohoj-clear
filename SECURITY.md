@@ -1,17 +1,19 @@
 # Security policy — MintKeeper
 
-MintKeeper deletes files, installs/uninstalls applications and
-installs system updates, so its security design is deliberately
-strict. This document describes what the app does and does not do.
+MintKeeper deletes files and (on Linux) installs/uninstalls
+applications and system updates, so its security design is
+deliberately strict. This document describes what the app does and
+does not do on Linux Mint, Ubuntu, Windows and macOS.
 
 ## No data leaves the computer
 
 - **No telemetry, no analytics, no accounts, no crash reporting.**
 - The app makes **no network calls of its own**. The only network
-  traffic happens when the user presses a button that needs it:
-  installing an app (`apt`/`flatpak`) or installing Mint updates.
-  Those tools talk to the normal Linux Mint / Ubuntu / Flathub
-  repositories, exactly as the Software Manager would.
+  traffic happens when the user presses a button that needs it
+  (Linux only): installing an app (`apt`/`flatpak`) or installing
+  system updates. Those tools talk to the normal Linux Mint /
+  Ubuntu / Flathub repositories, exactly as the Software Manager
+  would. On Windows/macOS the app makes no network calls at all.
 - The activity log and Trash records are plain JSON files in the
   app's local config folder. They are never uploaded anywhere.
 - No secrets, tokens or credentials exist in this repository.
@@ -39,13 +41,25 @@ strict. This document describes what the app does and does not do.
 - Protected paths — the home directory itself, system directories,
   other users' homes, the app's own folders — can never be deleted.
   Checks resolve symlinks (realpath) and run immediately before
-  deletion (`src/core/safety.js`).
+  deletion (`src/core/safety.js`, rules per OS in
+  `src/core/platform.js`): Windows system folders, Program Files,
+  credentials/registry hives and AppData containers; macOS /System,
+  system /Library, Keychains and Preferences; Linux system dirs,
+  keyrings and shell startup files.
 - Preview first, always. Permanent deletion requires a backup
   checklist and typing **মুছো**. Trash is the default.
-- Deletion uses filesystem APIs and Electron's `shell.trashItem`.
-  No `sudo`, no shell, no `rm` command.
+- Deletion uses filesystem APIs and Electron's `shell.trashItem`
+  (Trash on Linux/macOS, Recycle Bin on Windows). No `sudo`, no
+  shell, no `rm` command. Restore-from-app exists only on Linux,
+  where the freedesktop Trash layout is a reliable contract; on
+  Windows/macOS the app only tracks records.
 
-## Package safety (install / uninstall / updates)
+## Package safety (install / uninstall / updates — Linux)
+
+On Windows/macOS there is no in-app install, uninstall or system
+update: installed apps are listed read-only (Windows registry
+uninstall entries via fixed `reg.exe query` argument arrays; macOS
+/Applications bundles) and the app points to the OS's own tools.
 
 - Fixed command allowlists, spawned with argument arrays
   (`shell: false`). Nothing from the renderer reaches a command
@@ -64,7 +78,10 @@ strict. This document describes what the app does and does not do.
 ## Honest limits
 
 - Strong hardening is not a guarantee: no software can be promised
-  100% unbreakable. Keep Linux Mint itself updated.
+  100% unbreakable. Keep your operating system itself updated.
+- Windows/macOS builds are unsigned (no paid certificates yet), so
+  SmartScreen/Gatekeeper warn on first run. Download only from the
+  official GitHub Releases page.
 - Permanent delete is not secure erase. On SSDs, old data may
   linger; see the full-disk guide for selling/giving away a laptop.
 - The install catalog is curated and names are verified, but

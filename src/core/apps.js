@@ -2,9 +2,11 @@
 /**
  * Installed-apps listing, one-click install and safe uninstall.
  *
- * Sources: dpkg (APT packages), Flatpak and Snap, joined with
- * .desktop entries so people see friendly app names and the biggest
- * apps are easy to spot.
+ * Sources: on Linux, dpkg (APT packages), Flatpak and Snap, joined
+ * with .desktop entries; on Windows, the registry uninstall entries
+ * (read-only); on macOS, the /Applications bundles (read-only).
+ * Install/uninstall from inside the app is a Linux feature — on
+ * Windows/macOS the list is honest guidance only.
  *
  * Safety rules (same spirit as core/updates.js):
  * - Fixed command allowlist, spawned with argument arrays. No shell,
@@ -28,6 +30,8 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const updates = require('./updates');
+const safety = require('./safety');
+const platformCore = require('./platform');
 
 const PKEXEC = '/usr/bin/pkexec';
 const APT_GET = '/usr/bin/apt-get';
@@ -644,6 +648,208 @@ async function uninstallApp(item, deps) {
   return { ok: true };
 }
 
+/* ---------------- Windows installed apps (read-only) ---------------- */
+
+/**
+ * The exact registry queries for installed-program entries. Fixed
+ * argument arrays, no shell; reg.exe is addressed by absolute path
+ * when SystemRoot is known.
+ */
+function windowsRegistryCommands(env) {
+  const environ = env || {};
+  const systemRoot = environ.SystemRoot || environ.windir;
+  const reg = systemRoot
+    ? path.win32.join(systemRoot, 'System32', 'reg.exe')
+    : 'reg.exe';
+  const keys = [
+    'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
+    'HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
+    'HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
+  ];
+  return keys.map((key) => ({ cmd: reg, args: ['query', key, '/s'] }));
+}
+
+/**
+ * Parse `reg query ...\Uninstall /s` output into program entries.
+ * System components, updates/hotfixes and nameless entries are
+ * dropped; duplicates (same name+version from several hives) merge.
+ */
+function parseWindowsUninstallRegistry(output) {
+  const entries = [];
+  let current = null;
+  const flush = () => { if (current) entries.push(current); current = null; };
+  for (const line of String(output || '').split(/\r?\n/)) {
+    if (/^HKEY_/.test(line)) { flush(); current = {}; continue; }
+    if (!current) continue;
+    const match = line.match(/^\s{4}(\S+)\s+REG_\w+\s+(.*)$/);
+    if (match) current[match[1]] = match[2].trim();
+  }
+  flush();
+  const byKey = new Map();
+  for (const entry of entries) {
+    const name = (entry.DisplayName || '').trim();
+    if (!name) continue;
+    if (entry.SystemComponent === '0x1' || entry.SystemComponent === '1') continue;
+    if (entry.ParentKeyName) continue;
+    if (/^(Update|Hotfix|Security Update)$/i.test(entry.ReleaseType || '')) continue;
+    let sizeBytes = null;
+    if (entry.EstimatedSize) {
+      const raw = entry.EstimatedSize.trim();
+      const kib = /^0x/i.test(raw) ? parseInt(raw, 16) : parseInt(raw, 10);
+      if (!Number.isNaN(kib) && kib > 0) sizeBytes = kib * 1024;
+    }
+    const item = {
+      name,
+      version: (entry.DisplayVersion || '').trim(),
+      publisher: (entry.Publisher || '').trim(),
+      sizeBytes,
+    };
+    const key = name.toLowerCase() + '|' + item.version.toLowerCase();
+    const existing = byKey.get(key);
+    if (!existing || (item.sizeBytes || 0) > (existing.sizeBytes || 0)) {
+      byKey.set(key, item);
+    }
+  }
+  return Array.from(byKey.values());
+}
+
+/**
+ * List installed Windows programs from the registry. Read-only:
+ * uninstalling stays with Windows Settings, and the UI says so.
+ * deps: { spawnFn, env }
+ */
+async function listWindowsApps(deps) {
+  const d = deps || {};
+  const programs = [];
+  for (const command of windowsRegistryCommands(d.env || process.env)) {
+    const result = await updates.runCommand(command, {
+      spawnFn: d.spawnFn, timeoutMs: 2 * 60 * 1000,
+    });
+    if (result.code === 0) {
+      programs.push(...parseWindowsUninstallRegistry(result.stdout));
+    }
+  }
+  // Merge across hives with the same dedupe rule as the parser.
+  const byKey = new Map();
+  for (const p of programs) {
+    const key = p.name.toLowerCase() + '|' + p.version.toLowerCase();
+    const existing = byKey.get(key);
+    if (!existing || (p.sizeBytes || 0) > (existing.sizeBytes || 0)) {
+      byKey.set(key, p);
+    }
+  }
+  const items = Array.from(byKey.values())
+    .sort((a, b) => (b.sizeBytes || 0) - (a.sizeBytes || 0))
+    .map((p, i) => ({
+      key: 'win:' + i,
+      name: p.name,
+      packageName: p.publisher || 'Windows',
+      source: 'windows',
+      version: p.version,
+      sizeBytes: p.sizeBytes,
+      section: '',
+      essential: false,
+      priority: '',
+      isGui: true,
+      iconName: '',
+      protected: false,
+      protectedReason: null,
+    }));
+  return {
+    ok: true,
+    items,
+    guiCount: items.length,
+    totalCount: items.length,
+    totalSize: items.reduce((sum, i) => sum + (i.sizeBytes || 0), 0),
+    hasFlatpak: false,
+    hasSnap: false,
+  };
+}
+
+/* ---------------- macOS installed apps (read-only) ---------------- */
+
+/**
+ * List .app bundles in /Applications and ~/Applications with real
+ * sizes. Read-only: uninstalling on macOS means moving the app to
+ * the Trash in Finder, and the UI says so.
+ * deps: { home, appDirs, readdirFn, scanFn }
+ */
+async function listMacApps(deps) {
+  const d = deps || {};
+  const readdir = d.readdirFn || ((dir) => fsp.readdir(dir));
+  const scan = d.scanFn || ((p) => safety.scanPath(p));
+  const dirs = d.appDirs || ['/Applications',
+    ...(d.home ? [path.join(d.home, 'Applications')] : [])];
+  const found = [];
+  for (const dir of dirs) {
+    let names;
+    try {
+      names = await readdir(dir);
+    } catch {
+      continue;
+    }
+    for (const name of names) {
+      if (!name.endsWith('.app')) continue;
+      found.push({
+        name: name.slice(0, -'.app'.length),
+        bundlePath: path.join(dir, name),
+        location: dir === '/Applications' ? 'Applications' : '~/Applications',
+      });
+    }
+  }
+  const items = [];
+  let cursor = 0;
+  async function worker() {
+    while (cursor < found.length) {
+      const entry = found[cursor];
+      cursor += 1;
+      let sizeBytes = null;
+      try {
+        const result = await scan(entry.bundlePath);
+        if (result && result.exists) sizeBytes = result.size;
+      } catch {
+        // Size unknown is shown honestly as such.
+      }
+      items.push({
+        key: '',
+        name: entry.name,
+        packageName: entry.location,
+        source: 'mac',
+        version: '',
+        sizeBytes,
+        section: '',
+        essential: false,
+        priority: '',
+        isGui: true,
+        iconName: '',
+        protected: false,
+        protectedReason: null,
+      });
+    }
+  }
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  items.sort((a, b) => (b.sizeBytes || 0) - (a.sizeBytes || 0));
+  items.forEach((item, i) => { item.key = 'mac:' + i; });
+  return {
+    ok: true,
+    items,
+    guiCount: items.length,
+    totalCount: items.length,
+    totalSize: items.reduce((sum, i) => sum + (i.sizeBytes || 0), 0),
+    hasFlatpak: false,
+    hasSnap: false,
+  };
+}
+
+/** Installed-apps list for whichever OS this is. */
+async function listInstalledAppsForPlatform(platform, deps) {
+  const plat = platformCore.normalizePlatform(platform);
+  if (plat === 'win32') return listWindowsApps(deps);
+  if (plat === 'darwin') return listMacApps(deps);
+  return listInstalledApps(deps);
+}
+
+
 module.exports = {
   PKEXEC,
   APT_GET,
@@ -668,6 +874,11 @@ module.exports = {
   readDesktopEntries,
   assembleInstalledApps,
   listInstalledApps,
+  windowsRegistryCommands,
+  parseWindowsUninstallRegistry,
+  listWindowsApps,
+  listMacApps,
+  listInstalledAppsForPlatform,
   annotateCatalog,
   simulateAppAction,
   installApp,

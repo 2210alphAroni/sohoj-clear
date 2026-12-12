@@ -1,7 +1,9 @@
 'use strict';
 /**
- * Hidden files/folders in the home directory: what they are, how
+ * Hidden files / app data in the home directory: what they are, how
  * much space they eat, and what may safely be removed.
+ * Linux: dotfiles (.cache, .config, …). Windows: AppData entries.
+ * macOS: ~/Library entries. Same four categories on every OS.
  *
  * Four categories, decided here in the main process — never by the
  * renderer:
@@ -21,6 +23,7 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const safety = require('./safety');
+const platformCore = require('./platform');
 
 const CATEGORIES = {
   safe: { label: 'নিরাপদ ক্যাশ', badge: 'নিরাপদে পরিষ্কার করা যায়' },
@@ -49,7 +52,7 @@ const PROTECTED_FILES = [
  * only what is inside is removed (caches). Everything else is removed
  * as a whole entry (caution/unknown), to Trash by default.
  */
-const KNOWN = [
+const KNOWN_LINUX = [
   // --- safe caches ---
   { rel: '.cache', category: 'safe', clearContents: true, icon: 'sparkles',
     label: 'সব অ্যাপের ক্যাশ (.cache)',
@@ -115,6 +118,137 @@ const KNOWN = [
     containerNote: true },
 ];
 
+/** Windows app-data areas (AppData + developer dotfolders). */
+const KNOWN_WIN = [
+  { rel: 'AppData/Local/Temp', category: 'safe', clearContents: true, icon: 'sparkles',
+    label: 'অস্থায়ী ফাইল (AppData/Local/Temp)',
+    description: 'Windows আর অ্যাপের অস্থায়ী ফাইল। যে ফাইল এখন ব্যবহার হচ্ছে সেটা মোছা যাবে না, বাকিগুলো মুছবে।' },
+  { rel: 'AppData/Local/Microsoft/Windows/INetCache', category: 'safe', clearContents: true, icon: 'globe',
+    label: 'ইন্টারনেট ক্যাশ (INetCache)',
+    description: 'Windows-এর ইন্টারনেট অস্থায়ী ক্যাশ। মুছলে দরকারে আবার তৈরি হবে।' },
+  { rel: 'AppData/Local/D3DSCache', category: 'safe', clearContents: true, icon: 'gpu',
+    label: 'গ্রাফিক্স ক্যাশ (DirectX)',
+    description: 'গ্রাফিক্সের অস্থায়ী ক্যাশ। মুছলে আবার তৈরি হবে।' },
+  { rel: 'AppData/Local/CrashDumps', category: 'safe', clearContents: true, icon: 'fileText',
+    label: 'ক্র্যাশ রিপোর্ট',
+    description: 'অ্যাপ বন্ধ হয়ে যাওয়ার রিপোর্ট ফাইল। মুছলে কোনো ক্ষতি নেই।' },
+  { rel: 'AppData/Local/npm-cache', category: 'safe', clearContents: true, icon: 'package',
+    label: 'npm ডাউনলোড ক্যাশ',
+    description: 'Node.js প্যাকেজের ডাউনলোড ক্যাশ। মুছলে দরকারে আবার ডাউনলোড হবে।' },
+  { rel: 'AppData/Local/pip/cache', category: 'safe', clearContents: true, icon: 'package',
+    label: 'pip ডাউনলোড ক্যাশ',
+    description: 'Python প্যাকেজের ডাউনলোড ক্যাশ। মুছলে দরকারে আবার ডাউনলোড হবে।' },
+  { rel: 'AppData/Local/Yarn/Cache', category: 'safe', clearContents: true, icon: 'package',
+    label: 'Yarn ডাউনলোড ক্যাশ',
+    description: 'Yarn প্যাকেজের ক্যাশ। মুছলে দরকারে আবার ডাউনলোড হবে।' },
+  { rel: '.gradle/caches', category: 'safe', clearContents: true, icon: 'package',
+    label: 'Gradle ক্যাশ',
+    description: 'Android/Java বিল্ডের ক্যাশ। পরের বিল্ডে আবার তৈরি হবে, প্রথমবার একটু সময় বেশি লাগতে পারে।' },
+  { rel: '.m2/repository', category: 'safe', clearContents: true, icon: 'package',
+    label: 'Maven ডাউনলোড ক্যাশ',
+    description: 'Java লাইব্রেরির ডাউনলোড ক্যাশ। মুছলে দরকারে আবার ডাউনলোড হবে।' },
+  { rel: 'AppData/Local/Google/Chrome', category: 'caution', icon: 'globe',
+    label: 'Chrome-এর প্রোফাইল',
+    description: 'Chrome-এর বুকমার্ক, ইতিহাস, সেটিং আর সংরক্ষিত লগইন এখানে থাকে। মুছলে Chrome একদম নতুনের মতো হয়ে যাবে।' },
+  { rel: 'AppData/Roaming/Mozilla/Firefox', category: 'caution', icon: 'globe',
+    label: 'Firefox-এর প্রোফাইল',
+    description: 'Firefox-এর বুকমার্ক, ইতিহাস, সেটিং আর সংরক্ষিত লগইন এখানে থাকে। মুছলে Firefox একদম নতুনের মতো হয়ে যাবে।' },
+  { rel: 'AppData/Roaming/Code', category: 'caution', icon: 'code',
+    label: 'VS Code-এর সেটিং',
+    description: 'VS Code-এর সেটিং আর অবস্থা এখানে থাকে। মুছলে VS Code একদম নতুনের মতো হয়ে যাবে।' },
+  { rel: 'AppData/Local/Programs', category: 'caution', icon: 'layoutGrid',
+    label: 'নিজের জন্য বসানো অ্যাপ (Programs)',
+    description: 'এখানে নিজের জন্য বসানো অ্যাপ থাকে (যেমন VS Code)। মুছলে সেই অ্যাপগুলো আর চলবে না।' },
+  { rel: '.vscode', category: 'caution', icon: 'code',
+    label: 'VS Code-এর এক্সটেনশন (.vscode)',
+    description: 'VS Code-এর বসানো এক্সটেনশন এখানে থাকে। মুছলে এক্সটেনশনগুলো আবার বসাতে হবে।' },
+  { rel: '.docker', category: 'caution', icon: 'server',
+    label: 'Docker-এর সেটিং (.docker)',
+    description: 'Docker-এর লগইন আর সেটিং এখানে থাকে। মুছলে আবার লগইন করতে হবে।' },
+  { rel: 'AppData', category: 'protected', container: true, icon: 'folder',
+    label: 'সব অ্যাপের ডেটা (AppData)',
+    description: 'প্রায় সব অ্যাপের ডেটা ও সেটিং এখানে থাকে। পুরোটা মোছা যাবে না — ভেতরের অংশগুলো আলাদা করে দেখানো হয়েছে।',
+    containerNote: true },
+  { rel: 'AppData/Local', category: 'protected', container: true, icon: 'folder',
+    label: 'অ্যাপের ডেটা (AppData/Local)',
+    description: 'এই কম্পিউটারের অ্যাপ-ডেটা এখানে থাকে। পুরোটা মোছা যাবে না — ভেতরের প্রতিটা অ্যাপ আলাদা করে দেখানো হয়েছে।',
+    containerNote: true },
+  { rel: 'AppData/Roaming', category: 'protected', container: true, icon: 'folder',
+    label: 'অ্যাপের সেটিং (AppData/Roaming)',
+    description: 'অ্যাপের সেটিং এখানে থাকে। পুরোটা মোছা যাবে না — ভেতরের প্রতিটা অ্যাপ আলাদা করে দেখানো হয়েছে।',
+    containerNote: true },
+  { rel: 'AppData/Local/Microsoft/Windows', category: 'protected', container: true, icon: 'shield',
+    label: 'Windows-এর নিজস্ব ডেটা',
+    description: 'Windows-এর নিজের ডেটা এখানে থাকে। এটা মোছা যাবে না — শুধু এর ভেতরের ইন্টারনেট ক্যাশ আলাদা করে পরিষ্কার করা যায়।',
+    containerNote: true },
+];
+
+/** macOS app-data areas (~/Library + developer dotfolders). */
+const KNOWN_MAC = [
+  { rel: 'Library/Caches', category: 'safe', clearContents: true, icon: 'sparkles',
+    label: 'সব অ্যাপের ক্যাশ (Library/Caches)',
+    description: 'নানা অ্যাপের অস্থায়ী ক্যাশ। মুছলে অ্যাপগুলো দরকারমতো আবার বানিয়ে নেবে। কোনো অ্যাপ খোলা থাকলে আগে বন্ধ করে নাও।' },
+  { rel: 'Library/Logs', category: 'safe', clearContents: true, icon: 'fileText',
+    label: 'অ্যাপের লগ (Library/Logs)',
+    description: 'অ্যাপের কাজের লগ ফাইল। মুছলে কোনো ক্ষতি নেই।' },
+  { rel: '.Trash', category: 'safe', clearContents: true, icon: 'trash',
+    label: 'Trash (মুছে ফেলা ফাইল)',
+    description: 'Trash-এ ফেলে রাখা ফাইল। এখান থেকে পরিষ্কার করলে আর ফেরত আনা যাবে না।' },
+  { rel: 'Library/Developer/Xcode/DerivedData', category: 'safe', clearContents: true, icon: 'code',
+    label: 'Xcode বিল্ড ক্যাশ (DerivedData)',
+    description: 'Xcode-এর বিল্ড ক্যাশ। পরের বিল্ডে আবার তৈরি হবে, প্রথমবার একটু সময় বেশি লাগতে পারে।' },
+  { rel: '.npm/_cacache', category: 'safe', clearContents: true, icon: 'package',
+    label: 'npm ডাউনলোড ক্যাশ',
+    description: 'Node.js প্যাকেজের ডাউনলোড ক্যাশ। মুছলে দরকারে আবার ডাউনলোড হবে।' },
+  { rel: '.gradle/caches', category: 'safe', clearContents: true, icon: 'package',
+    label: 'Gradle ক্যাশ',
+    description: 'Android/Java বিল্ডের ক্যাশ। পরের বিল্ডে আবার তৈরি হবে, প্রথমবার একটু সময় বেশি লাগতে পারে।' },
+  { rel: '.m2/repository', category: 'safe', clearContents: true, icon: 'package',
+    label: 'Maven ডাউনলোড ক্যাশ',
+    description: 'Java লাইব্রেরির ডাউনলোড ক্যাশ। মুছলে দরকারে আবার ডাউনলোড হবে।' },
+  { rel: 'Library/Mail', category: 'caution', icon: 'messageCircle',
+    label: 'Mail-এর মেইল',
+    description: 'Mail অ্যাপের নামানো মেইল এখানে থাকে। মুছলে মেইল আবার নামাতে হবে।' },
+  { rel: 'Library/Messages', category: 'caution', icon: 'messageCircle',
+    label: 'Messages-এর বার্তা',
+    description: 'Messages-এর বার্তা ও পাঠানো ছবি এখানে থাকে। মুছলে সেগুলো চলে যাবে।' },
+  { rel: 'Library/Safari', category: 'caution', icon: 'globe',
+    label: 'Safari-এর ডেটা',
+    description: 'Safari-এর বুকমার্ক, ইতিহাস আর সেটিং এখানে থাকে। মুছলে Safari একদম নতুনের মতো হয়ে যাবে।' },
+  { rel: 'Library/Containers', category: 'caution', container: true, icon: 'box',
+    label: 'অ্যাপের আলাদা ডেটা (Containers)',
+    description: 'প্রতিটা অ্যাপের আলাদা করে রাখা ডেটা। ভেতরের প্রতিটা অ্যাপ আলাদা করে নিচে দেখানো হয়েছে।',
+    containerNote: true },
+  { rel: 'Library/Group Containers', category: 'caution', container: true, icon: 'box',
+    label: 'অ্যাপের ভাগ করা ডেটা (Group Containers)',
+    description: 'একই কোম্পানির অ্যাপগুলোর ভাগ করা ডেটা। মুছলে সেই অ্যাপগুলোর সেটিং বা ডেটা যেতে পারে।',
+    containerNote: true },
+  { rel: 'Library/Developer', category: 'caution', icon: 'code',
+    label: 'Xcode-এর ডেটা (Developer)',
+    description: 'Xcode-এর সিমুলেটর ও বিল্ডের ডেটা এখানে থাকে। মুছলে সিমুলেটর আবার বানাতে হবে।' },
+  { rel: '.vscode', category: 'caution', icon: 'code',
+    label: 'VS Code-এর এক্সটেনশন (.vscode)',
+    description: 'VS Code-এর বসানো এক্সটেনশন এখানে থাকে। মুছলে এক্সটেনশনগুলো আবার বসাতে হবে।' },
+  { rel: '.docker', category: 'caution', icon: 'server',
+    label: 'Docker-এর সেটিং (.docker)',
+    description: 'Docker-এর লগইন আর সেটিং এখানে থাকে। মুছলে আবার লগইন করতে হবে।' },
+  { rel: 'Library', category: 'protected', container: true, icon: 'folder',
+    label: 'সব অ্যাপের ডেটা (Library)',
+    description: 'প্রায় সব অ্যাপের ডেটা ও সেটিং এখানে থাকে। পুরোটা মোছা যাবে না — ভেতরের অংশগুলো আলাদা করে দেখানো হয়েছে।',
+    containerNote: true },
+  { rel: 'Library/Application Support', category: 'protected', container: true, icon: 'folder',
+    label: 'অ্যাপের ডেটা (Application Support)',
+    description: 'অ্যাপের নিজস্ব ডেটা এখানে থাকে। পুরোটা মোছা যাবে না — ভেতরের প্রতিটা অ্যাপ আলাদা করে দেখানো হয়েছে।',
+    containerNote: true },
+  { rel: 'Library/Keychains', category: 'protected', icon: 'lock',
+    label: 'চাবি ও পাসওয়ার্ড (Keychains)',
+    description: 'সংরক্ষিত পাসওয়ার্ড এখানে থাকে — মুছলে অ্যাকাউন্টে ঢোকা বন্ধ হয়ে যেতে পারে।' },
+  { rel: 'Library/Preferences', category: 'protected', icon: 'wrench',
+    label: 'অ্যাপের সেটিং (Preferences)',
+    description: 'সব অ্যাপের সেটিং এখানে থাকে। এটা মোছা যাবে না।' },
+];
+
+
 const KNOWN_EXPLANATIONS = {
   '.gnome': 'GNOME ডেস্কটপের পুরনো সেটিং।',
   '.kde': 'KDE অ্যাপের সেটিং/ডেটা।',
@@ -148,8 +282,12 @@ function relForId(id) {
  * Classify one home-relative hidden path. Pure logic, no disk access,
  * so the rules are unit-testable and identical for scan and delete.
  */
-function classifyRel(rel) {
-  const clean = String(rel || '').replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
+function cleanRel(rel) {
+  return String(rel || '').replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
+}
+
+function classifyLinuxRel(rel) {
+  const clean = cleanRel(rel);
   if (!clean || clean.startsWith('../') || clean === '..' || path.isAbsolute(clean)) {
     return { category: 'protected', reason: 'এই জায়গাটা সুরক্ষিত।' };
   }
@@ -168,7 +306,7 @@ function classifyRel(rel) {
   if (CONTAINER_REL.includes(clean)) {
     return { category: 'protected', reason: 'এটা মূল ফোল্ডার — পুরোটা মোছা যাবে না, ভেতরের অংশ আলাদা করে দেখো।' };
   }
-  const known = KNOWN.find((k) => k.rel === clean);
+  const known = KNOWN_LINUX.find((k) => k.rel === clean);
   if (known) return { category: known.category, known };
   // Children of the config/data containers are app data: caution.
   if (clean.startsWith('.config/') || clean.startsWith('.local/share/') ||
@@ -179,6 +317,113 @@ function classifyRel(rel) {
   return { category: 'unknown' };
 }
 
+
+const KEYS_REASON = 'এখানে চাবি/পাসওয়ার্ডের মতো গোপন জিনিস থাকে — মুছলে অ্যাকাউন্টে ঢোকা বন্ধ হয়ে যেতে পারে।';
+const CONTAINER_REASON = 'এটা মূল ফোল্ডার — পুরোটা মোছা যাবে না, ভেতরের অংশ আলাদা করে দেখো।';
+
+function classifyWindowsRel(rel) {
+  const clean = cleanRel(rel);
+  const fold = clean.toLowerCase();
+  if (!clean || clean.startsWith('../') || clean === '..' ||
+      /^[a-z]:/i.test(clean) || clean.startsWith('/')) {
+    return { category: 'protected', reason: 'এই জায়গাটা সুরক্ষিত।' };
+  }
+  // Known areas first, so the safe INetCache inside the otherwise
+  // protected Microsoft/Windows tree stays clearable, and known
+  // containers carry their container flag.
+  const known = KNOWN_WIN.find((k) => k.rel.toLowerCase() === fold);
+  if (known) return { category: known.category, known };
+  const containers = ['appdata', 'appdata/local', 'appdata/roaming',
+    'appdata/locallow', 'appdata/local/microsoft/windows'];
+  if (containers.includes(fold)) {
+    return { category: 'protected', reason: CONTAINER_REASON };
+  }
+  const protectedTree = ['.ssh', '.gnupg', '.pki',
+    'appdata/roaming/microsoft/credentials',
+    'appdata/local/microsoft/credentials',
+    'appdata/roaming/microsoft/protect',
+    'appdata/local/microsoft/vault',
+    'appdata/local/microsoft/windows'];
+  for (const p of protectedTree) {
+    if (fold === p || fold.startsWith(p + '/')) {
+      return { category: 'protected', reason: KEYS_REASON };
+    }
+  }
+  if (fold === 'ntuser.dat' || fold === 'ntuser.ini') {
+    return { category: 'protected', reason: KEYS_REASON };
+  }
+  // Anything else inside AppData is some app's data: caution.
+  if (fold.startsWith('appdata/local/') || fold.startsWith('appdata/roaming/') ||
+      fold.startsWith('appdata/locallow/')) {
+    return { category: 'caution' };
+  }
+  if (clean.split('/')[0].startsWith('.')) return { category: 'unknown' };
+  return { category: 'protected', reason: 'এটা অ্যাপের ডেটা নয়, এই পাতা থেকে মোছা যাবে না।' };
+}
+
+function classifyMacRel(rel) {
+  const clean = cleanRel(rel);
+  if (!clean || clean.startsWith('../') || clean === '..' ||
+      clean.startsWith('/')) {
+    return { category: 'protected', reason: 'এই জায়গাটা সুরক্ষিত।' };
+  }
+  const known = KNOWN_MAC.find((k) => k.rel === clean);
+  if (known) return { category: known.category, known };
+  if (clean === 'Library' || clean === 'Library/Application Support') {
+    return { category: 'protected', reason: CONTAINER_REASON };
+  }
+  const protectedTree = ['.ssh', '.gnupg', '.pki',
+    'Library/Keychains', 'Library/Preferences', 'Library/Accounts'];
+  for (const p of protectedTree) {
+    if (clean === p || clean.startsWith(p + '/')) {
+      return { category: 'protected', reason: KEYS_REASON };
+    }
+  }
+  // Anything else inside ~/Library is some app's data: caution.
+  if (clean.startsWith('Library/')) return { category: 'caution' };
+  if (clean.split('/')[0].startsWith('.')) return { category: 'unknown' };
+  return { category: 'protected', reason: 'এটা অ্যাপের ডেটা নয়, এই পাতা থেকে মোছা যাবে না।' };
+}
+
+/**
+ * Classify one home-relative app-data path for an OS. Pure logic, no
+ * disk access, so the rules are unit-testable and identical for scan
+ * and delete.
+ */
+function classifyRel(rel, platform) {
+  const plat = platformCore.normalizePlatform(platform);
+  if (plat === 'win32') return classifyWindowsRel(rel);
+  if (plat === 'darwin') return classifyMacRel(rel);
+  return classifyLinuxRel(rel);
+}
+
+function scanConfig(platform) {
+  const plat = platformCore.normalizePlatform(platform);
+  if (plat === 'win32') {
+    return {
+      known: KNOWN_WIN,
+      protectedRels: ['.ssh', '.gnupg', 'NTUSER.DAT',
+        'AppData/Roaming/Microsoft/Credentials',
+        'AppData/Local/Microsoft/Vault'],
+      childParents: ['AppData/Local', 'AppData/Roaming'],
+      topLevel: (name) => name.startsWith('.') || name === 'NTUSER.DAT',
+    };
+  }
+  if (plat === 'darwin') {
+    return {
+      known: KNOWN_MAC,
+      protectedRels: ['.ssh', '.gnupg', 'Library/Keychains', 'Library/Preferences'],
+      childParents: ['Library', 'Library/Application Support', 'Library/Containers'],
+      topLevel: (name) => name.startsWith('.'),
+    };
+  }
+  return {
+    known: KNOWN_LINUX,
+    protectedRels: [...PROTECTED_REL, ...PROTECTED_FILES],
+    childParents: ['.config', '.local/share', '.var/app'],
+    topLevel: (name) => name.startsWith('.'),
+  };
+}
 
 async function listNames(dir) {
   try {
@@ -194,16 +439,19 @@ async function listNames(dir) {
  * .local, .var/app) are shown for size/awareness but excluded from
  * totals so nothing is double-counted with their children.
  */
-async function scanHidden(home) {
+async function scanHidden(home, platform) {
+  const plat = platformCore.normalizePlatform(platform);
+  const config = scanConfig(plat);
+  const relToPath = (rel) => path.join(home, ...rel.split('/'));
   const seen = new Map(); // rel -> entry skeleton
   const add = (rel, extra) => {
     if (!rel || seen.has(rel)) return;
-    const { category, known, reason } = classifyRel(rel);
+    const { category, known, reason } = classifyRel(rel, plat);
     seen.set(rel, {
       id: idForRel(rel),
       rel,
-      name: path.basename(rel),
-      path: path.join(home, rel),
+      name: rel.split('/').pop(),
+      path: relToPath(rel),
       category,
       clearContents: Boolean(known && known.clearContents),
       container: Boolean((known && known.container) || CONTAINER_REL.includes(rel)),
@@ -222,21 +470,21 @@ async function scanHidden(home) {
   };
 
   // Curated areas + protected spots (only when they exist).
-  for (const k of KNOWN) {
-    if (fs.existsSync(path.join(home, k.rel))) add(k.rel);
+  for (const k of config.known) {
+    if (fs.existsSync(relToPath(k.rel))) add(k.rel);
   }
-  for (const rel of [...PROTECTED_REL, ...PROTECTED_FILES]) {
-    if (fs.existsSync(path.join(home, rel))) add(rel);
+  for (const rel of config.protectedRels) {
+    if (fs.existsSync(relToPath(rel))) add(rel);
   }
   // Children of containers = per-app data.
-  for (const parent of ['.config', '.local/share', '.var/app']) {
-    for (const name of await listNames(path.join(home, parent))) {
+  for (const parent of config.childParents) {
+    for (const name of await listNames(relToPath(parent))) {
       add(parent + '/' + name);
     }
   }
   // Every other top-level hidden entry.
   for (const name of await listNames(home)) {
-    if (name.startsWith('.') && name !== '.' && name !== '..') add(name);
+    if (name !== '.' && name !== '..' && config.topLevel(name)) add(name);
   }
 
   // Overlapping entries (.config + .config/<app>, .npm +
@@ -307,6 +555,7 @@ async function scanHidden(home) {
     protectedSize: sum(listed.filter((e) => e.category === 'protected')),
     unknownSize: sum(listed.filter((e) => e.category === 'unknown')),
     scannedAt: new Date().toISOString(),
+    platform: plat,
   };
 }
 
@@ -318,19 +567,25 @@ async function scanHidden(home) {
  * (Trash by default in the UI, permanent only with typed confirm
  * enforced by the caller/main process).
  *
- * opts: { home, appDirs, trashFn, mode: 'trash'|'permanent' }
+ * opts: { home, appDirs, trashFn, mode: 'trash'|'permanent', platform, env }
  */
 async function deleteHidden(id, opts) {
   const rel = relForId(id);
   if (!rel) return { error: 'তথ্য ঠিকমতো পাঠানো হয়নি।' };
-  const { category, known, reason } = classifyRel(rel);
+  const plat = platformCore.normalizePlatform(opts.platform);
+  const { category, known, reason } = classifyRel(rel, plat);
   if (category === 'protected') {
     return { error: reason || 'এটা সুরক্ষিত — এই অ্যাপ থেকে মোছা যাবে না।' };
   }
-  const target = path.join(opts.home, rel);
+  if (known && known.container) {
+    // Container folders are shown for awareness only; their children
+    // are judged and removed one by one.
+    return { error: CONTAINER_REASON };
+  }
+  const target = path.join(opts.home, ...rel.split('/'));
   // The resolved target must stay inside home (no ../ escapes, and
   // realpath/symlink checks happen again in safety.deleteTargets).
-  if (!safety.isSameOrUnder(safety.realPath(target), safety.realPath(opts.home))) {
+  if (!safety.isSameOrUnder(safety.realPath(target), safety.realPath(opts.home), plat)) {
     return { error: 'এই জায়গাটা সুরক্ষিত।' };
   }
   const clearContents = category === 'safe' && Boolean(known && known.clearContents);
@@ -367,7 +622,10 @@ module.exports = {
   PROTECTED_REL,
   CONTAINER_REL,
   PROTECTED_FILES,
-  KNOWN,
+  KNOWN: KNOWN_LINUX,
+  KNOWN_LINUX,
+  KNOWN_WIN,
+  KNOWN_MAC,
   idForRel,
   relForId,
   classifyRel,

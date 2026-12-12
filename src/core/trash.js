@@ -12,11 +12,27 @@
  *
  * so the app can offer a real "ফেরত আনা" (restore) page instead of
  * sending the user to hunt through the file manager.
+ *
+ * That layout is Linux-only. On Windows/macOS, Electron's
+ * shell.trashItem still moves items to the Recycle Bin/Trash, but
+ * there is no reliable on-disk contract for restoring them from
+ * inside the app — so the app tracks the records and honestly tells
+ * the user to restore from the Recycle Bin/Trash itself.
  */
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const safety = require('./safety');
+const platformCore = require('./platform');
+
+/**
+ * Can this app restore trashed items itself on this OS?
+ * Only Linux has the freedesktop layout this module understands.
+ */
+function restoreCapability(platform) {
+  const info = platformCore.platformInfo(platform);
+  return { canRestoreInApp: info.canRestoreInApp, trashName: info.trashName };
+}
 
 /** Trash directories for a home directory (honours XDG_DATA_HOME). */
 function trashDirs(home, env) {
@@ -230,6 +246,7 @@ async function permanentlyDeleteEntry(entry) {
 }
 
 module.exports = {
+  restoreCapability,
   trashDirs,
   parseTrashInfo,
   formatTrashInfo,

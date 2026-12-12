@@ -1,7 +1,7 @@
 {
   "name": "sohoj-clear",
-  "version": "1.4.0",
-  "description": "MintKeeper — Your Linux Mint, cared for. A safe, preview-first data-clearing, app-management and system-update app for Linux Mint in 12 languages. Real-time updates, hidden-file cleanup with locked system areas, dark/light mode, update time estimates, restore from Trash, one-click app install, no accounts, no telemetry, no data leaves the computer.",
+  "version": "1.5.0",
+  "description": "MintKeeper — Your computer, cared for. A safe, preview-first data-clearing and app-management app for Linux Mint, Ubuntu, Windows and macOS in 12 languages. Real-time updates, app-data cleanup with locked system areas, dark/light mode, restore from Trash on Linux, system updates and one-click app install on Linux, no accounts, no telemetry, no data leaves the computer.",
   "main": "src/main.js",
   "author": "Md. Nabinur Islam Roni",
   "license": "MIT",
@@ -14,20 +14,22 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test \"tests/*.test.js\"",
-    "icon": "electron scripts/generate-icon.js",
-    "dist:linux": "electron-builder --linux AppImage deb"
+    "icon": "node scripts/make-icon.js",
+    "dist:linux": "node scripts/make-icon.js && electron-builder --linux AppImage deb --publish never",
+    "dist:win": "node scripts/make-icon.js && electron-builder --win portable nsis --publish never",
+    "dist:mac": "node scripts/make-icon.js && electron-builder --mac dmg --publish never"
   },
   "dependencies": {
     "@fontsource/hind-siliguri": "^5.3.1"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
     "electron": "45.7.0",
     "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "com.roni.sohojclear",
     "productName": "MintKeeper",
-    "artifactName": "MintKeeper-${version}-linux-${arch}.${ext}",
     "directories": {
       "output": "release"
     },
@@ -40,12 +42,23 @@
       "icon": "build/icon.png",
       "maintainer": "Md. Nabinur Islam Roni",
       "syncDesktopName": true,
-      "synopsis": "MintKeeper — Your Linux Mint, cared for.",
-      "description": "MintKeeper (formerly সহজ ক্লিয়ার / Sohoj Clear) — preview-first data clearing for Linux Mint in 12 languages with real-time interface updates: personal files, junk/cache, partial delete, restore from Trash, installed-apps list with safe uninstall, one-click curated app install (developer tools included), Mint system updates, command guide, full-disk guide. System files are never touched; no accounts, no telemetry, no data leaves the computer.",
+      "synopsis": "MintKeeper — Your computer, cared for.",
+      "description": "MintKeeper (formerly সহজ ক্লিয়ার / Sohoj Clear) — preview-first data clearing for Linux Mint and Ubuntu in 12 languages with real-time interface updates: personal files, junk/cache, partial delete, restore from Trash, installed-apps list with safe uninstall, one-click curated app install (developer tools included), system updates, command guide, full-disk guide. System files are never touched; no accounts, no telemetry, no data leaves the computer.",
       "target": [
-        "AppImage",
-        "deb"
-      ]
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "MintKeeper-${version}-linux-${arch}.${ext}"
     },
     "deb": {
       "depends": [
@@ -53,6 +66,55 @@
         "libnss3",
         "libasound2"
       ]
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "MintKeeper-${version}-windows-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "MintKeeper-${version}-windows-${arch}-portable.${ext}"
+    },
+    "nsis": {
+      "artifactName": "MintKeeper-${version}-windows-${arch}-setup.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.utilities",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "MintKeeper-${version}-mac-${arch}.${ext}",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
+    },
+    "dmg": {
+      "title": "MintKeeper ${version}"
     },
     "asar": true,
     "afterPack": "scripts/after-pack.js"

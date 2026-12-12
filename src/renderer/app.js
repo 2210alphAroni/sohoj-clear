@@ -1,9 +1,11 @@
 'use strict';
 
 /* =====================================================================
-   MintKeeper (MintKeeper) — renderer
+   MintKeeper — renderer (Linux Mint/Ubuntu, Windows, macOS)
    Sandboxed UI only: all filesystem work happens in the main process
-   through the window.sohaj bridge (see preload.js).
+   through the window.sohaj bridge (see preload.js). The main process
+   reports the platform and its honest capabilities via app:info;
+   pages, labels and buttons adapt to it (no fake buttons).
    ===================================================================== */
 
 /* ---------- icons (Lucide-style inline SVG, consistent 2px stroke) ---------- */
@@ -168,7 +170,19 @@ const state = {
   commandLimit: 60,
   // real-time
   livePending: false,
+  // Filled from app:info at startup; Linux defaults until then.
+  platform: {
+    platform: 'linux', osName: 'Linux', trashName: 'Trash',
+    canRestoreInApp: true, canSystemUpdate: true,
+    canInstallCatalog: true, canUninstallInApp: true,
+    updateMode: 'mint', views: null,
+  },
 };
+
+function isWin() { return state.platform.platform === 'win32'; }
+function isMac() { return state.platform.platform === 'darwin'; }
+function isLinux() { return state.platform.platform === 'linux'; }
+function trashWord() { return state.platform.trashName || 'Trash'; }
 
 const VIEWS = [
   { group: 'পরিষ্কার করা' },
@@ -205,6 +219,52 @@ const VIEWS = [
     title: 'পুরো ডিস্ক খালি করার নির্দেশনা',
     subtitle: 'কখনো Mint-সহ পুরো ডিস্ক খালি করতে হলে কী করতে হয়, ধাপে ধাপে। এখন দরকার না হলে এই পাতা লাগবে না।' },
 ];
+
+/**
+ * Per-OS page labels. The Bangla source strings differ per platform
+ * (Recycle Bin vs Trash, AppData vs Library, Mint vs generic system
+ * updates); every variant is translated in all 12 languages.
+ */
+function applyPlatformViews() {
+  const byId = (id) => VIEWS.find((v) => v.id === id);
+  if (isWin() || isMac()) {
+    byId('personal').subtitle = isWin()
+      ? 'Windows আর অ্যাপ থাকবে — শুধু তোমার ফাইল-ফোল্ডার মুছবে।'
+      : 'macOS আর অ্যাপ থাকবে — শুধু তোমার ফাইল-ফোল্ডার মুছবে।';
+    const hidden = byId('hidden');
+    hidden.label = isWin() ? 'অ্যাপ ডেটা (AppData)' : 'অ্যাপ ডেটা (Library)';
+    hidden.title = hidden.label;
+    hidden.subtitle = isWin()
+      ? 'AppData-তে জমে থাকা অ্যাপের ডেটা কতটা জায়গা খাচ্ছে দেখো। নিরাপদ ক্যাশ পরিষ্কার করা যাবে; চাবি-পাসওয়ার্ডের জায়গায় তালা দেওয়া আছে।'
+      : 'Library-তে জমে থাকা অ্যাপের ডেটা কতটা জায়গা খাচ্ছে দেখো। নিরাপদ ক্যাশ পরিষ্কার করা যাবে; চাবি-পাসওয়ার্ডের জায়গায় তালা দেওয়া আছে।';
+    byId('restore').subtitle = isWin()
+      ? 'Recycle Bin-এ ফেলা জিনিস সেখান থেকেই ফেরত আনতে হয় — এখানে তালিকাটা দেখতে পাবে।'
+      : 'Trash-এ ফেলা জিনিস সেখান থেকেই ফেরত আনতে হয় — এখানে তালিকাটা দেখতে পাবে।';
+    byId('apps').subtitle = isWin()
+      ? 'বসানো অ্যাপ দেখো আর কোনটা কতটা জায়গা খাচ্ছে জানো। সরাতে হলে Windows-এর Settings থেকে সরাতে হবে।'
+      : 'বসানো অ্যাপ দেখো আর কোনটা কতটা জায়গা খাচ্ছে জানো। সরাতে হলে Finder থেকে Trash-এ ফেলতে হবে।';
+    const updates = byId('updates');
+    updates.label = 'সিস্টেম আপডেট';
+    updates.title = 'সিস্টেম আপডেট';
+    updates.subtitle = isWin()
+      ? 'Windows আপডেট Windows নিজেই সামলায় — কোথায় পাবে, এখানে জানানো আছে।'
+      : 'macOS আপডেট macOS নিজেই সামলায় — কোথায় পাবে, এখানে জানানো আছে।';
+    byId('commands').subtitle =
+      'এগুলো Linux-এর কমান্ড — শেখার জন্য। এই কম্পিউটারে এগুলো চলবে না।';
+  } else if (state.platform.updateMode === 'apt') {
+    // Ubuntu/other Debian: no mintupdate-cli, so label generically.
+    const updates = byId('updates');
+    updates.label = 'সিস্টেম আপডেট';
+    updates.title = 'সিস্টেম আপডেট';
+    updates.subtitle =
+      'সিস্টেমের আপডেট এলে এই অ্যাপ থেকেই দেওয়া যাবে। পাসওয়ার্ড চাইলে সিস্টেমের নিজের জানালা আসবে — অ্যাপ পাসওয়ার্ড দেখে না।';
+  }
+}
+
+function visibleViews() {
+  const allowed = state.platform.views;
+  return VIEWS.filter((v) => v.group || !allowed || allowed.includes(v.id));
+}
 
 /* ---------- storage card (free space, always visible) ---------- */
 async function refreshStorage() {
@@ -263,12 +323,25 @@ function renderStorage() {
 function freedEstimateHtml(total, mode) {
   const freeNow = state.storage ? state.storage.free : null;
   if (mode === 'trash') {
+    const freeNote = freeNow != null
+      ? ' (এখন খালি আছে ' + fmtSize(freeNow) + ', তখন হবে ' + fmtSize(freeNow + total) + ')'
+      : '';
+    if (isWin()) {
+      return '<div class="estimate">' + icon('info') + '<div>' +
+        'Recycle Bin-এ যাবে <strong>' + fmtSize(total) + '</strong>। জায়গা <strong>এখনই খালি হবে না</strong> — ' +
+        'Recycle Bin খালি করলে তখন এই ' + fmtSize(total) + ' খালি হবে' + freeNote +
+        '। ভুল হলে Recycle Bin থেকে ফেরত আনা যাবে।</div></div>';
+    }
+    if (isMac()) {
+      return '<div class="estimate">' + icon('info') + '<div>' +
+        'Trash-এ যাবে <strong>' + fmtSize(total) + '</strong>। জায়গা <strong>এখনই খালি হবে না</strong> — ' +
+        'Trash খালি করলে তখন এই ' + fmtSize(total) + ' খালি হবে' + freeNote +
+        '। ভুল হলে Trash থেকে ফেরত আনা যাবে।</div></div>';
+    }
     return '<div class="estimate">' + icon('info') + '<div>' +
       'Trash-এ যাবে <strong>' + fmtSize(total) + '</strong>। জায়গা <strong>এখনই খালি হবে না</strong> — ' +
       'Trash খালি করলে বা “ফেরত আনা” পাতা থেকে স্থায়ীভাবে মুছলে তখন এই ' + fmtSize(total) + ' খালি হবে' +
-      (freeNow != null
-        ? ' (এখন খালি আছে ' + fmtSize(freeNow) + ', তখন হবে ' + fmtSize(freeNow + total) + ')'
-        : '') +
+      freeNote +
       '। ভুল হলে “ফেরত আনা” পাতা থেকে ফেরতও আনা যাবে।</div></div>';
   }
   return '<div class="estimate">' + icon('info') + '<div>' +
@@ -351,7 +424,15 @@ function reportHtml(report, mode) {
   let html = '<div class="card result-card"><h2>' + icon('circleCheck') + ' কাজ শেষ</h2>';
   if (deletedCount > 0) {
     html += '<p class="result-ok">' + fmtCount(deletedCount) + 'টি জিনিস মোছা হয়েছে।</p>';
-    if (mode === 'trash') {
+    if (mode === 'trash' && isWin()) {
+      html += '<p>মোট ' + fmtSize(report.movedSize) + ' Recycle Bin-এ গেছে। ' +
+        'জায়গা খালি হবে Recycle Bin খালি করলে। ' +
+        'ভুল হলে Recycle Bin থেকেই ফেরত আনা যাবে।</p>';
+    } else if (mode === 'trash' && isMac()) {
+      html += '<p>মোট ' + fmtSize(report.movedSize) + ' Trash-এ গেছে। ' +
+        'জায়গা খালি হবে Trash খালি করলে। ' +
+        'ভুল হলে Trash থেকেই ফেরত আনা যাবে।</p>';
+    } else if (mode === 'trash') {
       html += '<p>মোট ' + fmtSize(report.movedSize) + ' Trash-এ গেছে। ' +
         'জায়গা খালি হবে Trash খালি করলে বা “ফেরত আনা” পাতা থেকে স্থায়ীভাবে মুছলে। ' +
         'ভুল হলে ওই পাতা থেকেই ফেরত আনা যাবে।</p>';
@@ -377,13 +458,19 @@ function reportHtml(report, mode) {
 }
 
 function modePickerHtml(name, current) {
+  const trashTitle = isWin() ? 'Recycle Bin-এ ফেলো' : 'Trash-এ ফেলো';
+  const trashDesc = isWin()
+    ? 'নিরাপদ। ভুল হলে Recycle Bin থেকে ফেরত আনা যাবে। জায়গা খালি হবে Recycle Bin খালি করলে।'
+    : isMac()
+      ? 'নিরাপদ। ভুল হলে Trash থেকে ফেরত আনা যাবে। জায়গা খালি হবে Trash খালি করলে।'
+      : 'নিরাপদ। ভুল হলে “ফেরত আনা” পাতা থেকে ফেরত আনা যাবে। ' +
+        'জায়গা খালি হবে Trash খালি করলে।';
   return '<div class="mode-picker">' +
     '<label class="mode-card' + (current === 'trash' ? ' selected' : '') + '">' +
       '<input type="radio" name="' + name + '" value="trash"' + (current === 'trash' ? ' checked' : '') + '>' +
       '<span class="mode-icon">' + icon('undo') + '</span>' +
-      '<span><span class="mode-title">Trash-এ ফেলো</span>' +
-      '<span class="mode-desc">নিরাপদ। ভুল হলে “ফেরত আনা” পাতা থেকে ফেরত আনা যাবে। ' +
-      'জায়গা খালি হবে Trash খালি করলে।</span></span></label>' +
+      '<span><span class="mode-title">' + trashTitle + '</span>' +
+      '<span class="mode-desc">' + trashDesc + '</span></span></label>' +
     '<label class="mode-card danger' + (current === 'permanent' ? ' selected' : '') + '">' +
       '<input type="radio" name="' + name + '" value="permanent"' + (current === 'permanent' ? ' checked' : '') + '>' +
       '<span class="mode-icon">' + icon('flame') + '</span>' +
@@ -392,8 +479,11 @@ function modePickerHtml(name, current) {
     '</div>' +
     '<div class="notice notice-info">' + icon('info') +
     '<div>মনে রেখো: স্থায়ীভাবে মোছা মানে ফাইলের ওপরে লিখে একদম নষ্ট করে ফেলা নয়। ' +
-    'SSD ডিস্কে পুরনো ডেটা কিছুদিন থেকে যেতে পারে। ল্যাপটপ অন্য কাউকে দেওয়ার আগে ' +
-    '“পুরো ডিস্ক নির্দেশনা” পাতাটা পড়ে নাও।</div></div>';
+    'SSD ডিস্কে পুরনো ডেটা কিছুদিন থেকে যেতে পারে। ' +
+    (isLinux()
+      ? 'ল্যাপটপ অন্য কাউকে দেওয়ার আগে “পুরো ডিস্ক নির্দেশনা” পাতাটা পড়ে নাও।'
+      : 'ল্যাপটপ অন্য কাউকে দেওয়ার আগে ডিস্ক পুরোপুরি মুছে নতুন করে সিস্টেম বসিয়ে নাও।') +
+    '</div></div>';
 }
 
 function iconTile(iconName, extraClass) {
@@ -486,7 +576,10 @@ async function renderJunk() {
   const el = $('#view');
   el.innerHTML =
     '<div class="card"><h2>কী পরিষ্কার হবে?</h2>' +
-    '<p>অস্থায়ী ফাইল, ক্যাশ আর Trash-এর ফেলে রাখা জিনিস। তোমার ছবি, নথি বা ডাউনলোডে হাত পড়বে না। ' +
+    '<p>' + (isWin()
+      ? 'অস্থায়ী ফাইল আর ক্যাশ। Recycle Bin এখানে পরিষ্কার করা হয় না — সেটা Recycle Bin থেকেই খালি করতে হয়। '
+      : 'অস্থায়ী ফাইল, ক্যাশ আর Trash-এর ফেলে রাখা জিনিস। ') +
+    'তোমার ছবি, নথি বা ডাউনলোডে হাত পড়বে না। ' +
     'প্রথমে খুঁজে দেখা হবে কতটা জায়গা খালি করা যায় — তুমি নিশ্চিত না করলে কিছুই মুছবে না।</p>' +
     '<div class="btn-row"><button class="btn btn-primary" id="junkScanBtn">' + icon('scanSearch') +
     (state.junk ? 'আবার খুঁজে দেখো' : 'খুঁজে দেখো কতটা খালি করা যায়') + '</button></div>' +
@@ -548,7 +641,7 @@ async function renderJunk() {
       bodyHtml: '<p>বাছা অস্থায়ী ফাইল ও ক্যাশ <strong>স্থায়ীভাবে</strong> মুছে যাবে। ' +
         'মোট খালি হবে প্রায় <strong>' + fmtSize(total) + '</strong>।</p>' +
         '<p style="margin-top:8px">তোমার নিজের ফাইল (ছবি, নথি, ডাউনলোড) মুছবে না। ' +
-        'Trash বাছা থাকলে সেখানকার জিনিস আর ফেরত আনা যাবে না। ' +
+        (isWin() ? '' : 'Trash বাছা থাকলে সেখানকার জিনিস আর ফেরত আনা যাবে না। ') +
         'যে ফাইল এখন কোনো অ্যাপ ব্যবহার করছে, সেটা বাদ যাবে।</p>',
       confirmLabel: 'হ্যাঁ, পরিষ্কার করো',
     });
@@ -665,14 +758,20 @@ function renderPartial() {
     const more = chosen.length > 8 ? '<li>আরও ' + fmtCount(chosen.length - 8) + 'টি…</li>' : '';
     const permanent = state.pickMode === 'permanent';
     const ok = await confirmModal({
-      title: permanent ? 'স্থায়ীভাবে মুছবে তো?' : 'Trash-এ ফেলবে তো?',
+      title: permanent ? 'স্থায়ীভাবে মুছবে তো?'
+        : isWin() ? 'Recycle Bin-এ ফেলবে তো?' : 'Trash-এ ফেলবে তো?',
       bodyHtml: '<p>মোট <strong>' + fmtCount(chosen.length) + 'টি</strong> জিনিস (' + fmtSize(total) + '):</p>' +
         '<ul class="plain">' + names + more + '</ul>' +
         (permanent
           ? '<div class="notice notice-danger">' + icon('alert') +
             '<div>স্থায়ীভাবে মুছলে <strong>ফেরত আনা যাবে না</strong>। দরকারি কিছু থাকলে আগে অন্য জায়গায় কপি করে রাখো।</div></div>'
-          : '<p style="margin-top:10px">“ফেরত আনা” পাতা থেকে পরে ফেরত আনা যাবে।</p>'),
-      confirmLabel: permanent ? 'হ্যাঁ, স্থায়ীভাবে মুছো' : 'হ্যাঁ, Trash-এ ফেলো',
+          : isWin()
+            ? '<p style="margin-top:10px">Recycle Bin থেকে পরে ফেরত আনা যাবে।</p>'
+            : isMac()
+              ? '<p style="margin-top:10px">Trash থেকে পরে ফেরত আনা যাবে।</p>'
+              : '<p style="margin-top:10px">“ফেরত আনা” পাতা থেকে পরে ফেরত আনা যাবে।</p>'),
+      confirmLabel: permanent ? 'হ্যাঁ, স্থায়ীভাবে মুছো'
+        : isWin() ? 'হ্যাঁ, Recycle Bin-এ ফেলো' : 'হ্যাঁ, Trash-এ ফেলো',
       danger: permanent,
       requireWord: permanent,
     });
@@ -741,10 +840,20 @@ async function renderPersonal() {
   const total = chosenFolders.reduce((s, f) => s + f.size, 0);
   const anythingChosen = chosenFolders.length > 0;
 
+  const osStay = isWin()
+    ? '<h2>Windows থাকবে, শুধু তোমার ডেটা মুছবে</h2>' +
+      '<p>এই পাতা দিয়ে তোমার ব্যক্তিগত ডেটা পরিষ্কার হবে। <strong>Windows আর বসানো অ্যাপগুলো থেকে যাবে</strong>, ' +
+      'কম্পিউটার আগের মতোই চালু হবে। '
+    : isMac()
+      ? '<h2>macOS থাকবে, শুধু তোমার ডেটা মুছবে</h2>' +
+        '<p>এই পাতা দিয়ে তোমার ব্যক্তিগত ডেটা পরিষ্কার হবে। <strong>macOS আর বসানো অ্যাপগুলো থেকে যাবে</strong>, ' +
+        'কম্পিউটার আগের মতোই চালু হবে। '
+      : '<h2>Linux Mint থাকবে, শুধু তোমার ডেটা মুছবে</h2>' +
+        '<p>এই পাতা দিয়ে তোমার ব্যক্তিগত ডেটা পরিষ্কার হবে। <strong>Linux Mint আর বসানো অ্যাপগুলো ' +
+        'থেকে যাবে</strong>, ল্যাপটপ আগের মতোই চালু হবে। ';
   el.innerHTML =
-    '<div class="card"><h2>Linux Mint থাকবে, শুধু তোমার ডেটা মুছবে</h2>' +
-    '<p>এই পাতা দিয়ে তোমার ব্যক্তিগত ডেটা পরিষ্কার হবে। <strong>Linux Mint আর বসানো অ্যাপগুলো ' +
-    'থেকে যাবে</strong>, ল্যাপটপ আগের মতোই চালু হবে। যে ফোল্ডার খালি করতে চাও, টিক দাও। ' +
+    '<div class="card">' + osStay +
+    'যে ফোল্ডার খালি করতে চাও, টিক দাও। ' +
     'টিক না দিলে সেটা মুছবে না। ব্রাউজারের ইতিহাস বা সংরক্ষিত পাসওয়ার্ড মোছা হবে না।</p>' +
     '<div class="btn-row"><button class="btn btn-ghost" id="personalRescanBtn">' + icon('refresh') +
     'আবার খুঁজে দেখো</button></div></div>' +
@@ -755,7 +864,9 @@ async function renderPersonal() {
     '<tbody>' + folderRows + '</tbody></table></div>' +
 
     '<div class="card"><h2>২. কীভাবে মুছবে?</h2>' +
-    '<p class="muted">Trash ও ক্যাশ পরিষ্কার করতে চাইলে আলাদা “হালকা পরিষ্কার” পাতা ব্যবহার করো। ব্রাউজারের ইতিহাস বা পাসওয়ার্ড এই অ্যাপ মোছে না।</p>' +
+    '<p class="muted">' + (isWin()
+      ? 'ক্যাশ পরিষ্কার করতে চাইলে আলাদা “হালকা পরিষ্কার” পাতা ব্যবহার করো। ব্রাউজারের ইতিহাস বা পাসওয়ার্ড এই অ্যাপ মোছে না।'
+      : 'Trash ও ক্যাশ পরিষ্কার করতে চাইলে আলাদা “হালকা পরিষ্কার” পাতা ব্যবহার করো। ব্রাউজারের ইতিহাস বা পাসওয়ার্ড এই অ্যাপ মোছে না।') + '</p>' +
     modePickerHtml('personalMode', state.personalMode) +
     '<div class="total-bar"><span>টিক দেওয়া ফোল্ডারের মোট আকার</span><strong>' + fmtSize(total) + '</strong></div>' +
     freedEstimateHtml(total, state.personalMode) +
@@ -796,16 +907,25 @@ async function renderPersonal() {
     const lines = chosenFolders.map((f) =>
       '<li>' + esc(f.label) + ' — ' + fmtCount(f.itemCount) + 'টি জিনিস, ' + fmtSize(f.size) + '</li>');
     const ok = await confirmModal({
-      title: permanent ? 'স্থায়ীভাবে মুছবে তো?' : 'Trash-এ ফেলবে তো?',
+      title: permanent ? 'স্থায়ীভাবে মুছবে তো?'
+        : isWin() ? 'Recycle Bin-এ ফেলবে তো?' : 'Trash-এ ফেলবে তো?',
       bodyHtml: '<p>এই ফোল্ডারগুলোর ভেতরের সবকিছু মুছবে (মোট ' + fmtSize(total) + '):</p>' +
         '<ul class="plain">' + lines.join('') + '</ul>' +
-        '<p style="margin-top:10px">Linux Mint আর বসানো অ্যাপ থেকে যাবে।</p>' +
+        '<p style="margin-top:10px">' + (isWin()
+          ? 'Windows আর বসানো অ্যাপ থেকে যাবে।'
+          : isMac() ? 'macOS আর বসানো অ্যাপ থেকে যাবে।'
+          : 'Linux Mint আর বসানো অ্যাপ থেকে যাবে।') + '</p>' +
         (permanent
           ? '<div class="notice notice-danger">' + icon('alert') +
             '<div>স্থায়ীভাবে মোছা অংশ <strong>কিছুতেই ফেরত আনা যাবে না</strong>। ' +
             'আগে দরকারি জিনিস অন্য জায়গায় কপি (ব্যাকআপ) করে রাখো।</div></div>'
-          : '<p style="margin-top:10px">“ফেরত আনা” পাতা থেকে পরে ফেরত আনা যাবে।</p>'),
-      confirmLabel: permanent ? 'হ্যাঁ, মুছো' : 'হ্যাঁ, Trash-এ ফেলো',
+          : isWin()
+            ? '<p style="margin-top:10px">Recycle Bin থেকে পরে ফেরত আনা যাবে।</p>'
+            : isMac()
+              ? '<p style="margin-top:10px">Trash থেকে পরে ফেরত আনা যাবে।</p>'
+              : '<p style="margin-top:10px">“ফেরত আনা” পাতা থেকে পরে ফেরত আনা যাবে।</p>'),
+      confirmLabel: permanent ? 'হ্যাঁ, মুছো'
+        : isWin() ? 'হ্যাঁ, Recycle Bin-এ ফেলো' : 'হ্যাঁ, Trash-এ ফেলো',
       danger: permanent,
       requireWord: permanent,
       checklist: permanent ? [
@@ -868,7 +988,74 @@ async function renderRestore(messageHtml) {
   }
 }
 
+
+/**
+ * Windows/macOS restore page: the app tracks what it sent to the
+ * Recycle Bin/Trash, but restoring happens there — no fake buttons.
+ * The only action here is removing a record from this list.
+ */
+function paintRestoreManaged() {
+  const el = $('#view');
+  const items = state.restoreItems || [];
+  const totalSize = items.reduce((s, i) => s + (i.size || 0), 0);
+  let html = '';
+  if (state.restoreMessage) html += state.restoreMessage;
+
+  html += '<div class="card"><h2>' + (isWin() ? 'Recycle Bin-এ যা পাঠানো হয়েছে' : 'Trash-এ যা পাঠানো হয়েছে') + '</h2>' +
+    '<p>' + (isWin()
+      ? 'এই অ্যাপ দিয়ে Recycle Bin-এ ফেলা জিনিসের তালিকা এখানে থাকে। <strong>ফেরত আনতে হলে Recycle Bin খুলে সেখান থেকে ফেরত আনতে হবে</strong> — এই অ্যাপ থেকে সরাসরি ফেরত আনা যায় না। Recycle Bin খালি করলে জায়গা খালি হবে, তখন আর ফেরত আনা যাবে না।'
+      : 'এই অ্যাপ দিয়ে Trash-এ ফেলা জিনিসের তালিকা এখানে থাকে। <strong>ফেরত আনতে হলে Trash খুলে সেখান থেকে ফেরত আনতে হবে</strong> — এই অ্যাপ থেকে সরাসরি ফেরত আনা যায় না। Trash খালি করলে জায়গা খালি হবে, তখন আর ফেরত আনা যাবে না।') +
+    '</p></div>';
+
+  if (!items.length) {
+    html += '<div class="card"><div class="empty">' + icon('undo') +
+      '<div class="empty-title">ফেরত আনার মতো কিছু নেই</div>' +
+      '<p>' + (isWin()
+        ? 'এই অ্যাপ দিয়ে Recycle Bin-এ ফেলা জিনিস এখানে দেখাবে।'
+        : 'এই অ্যাপ দিয়ে Trash-এ ফেলা জিনিস এখানে দেখাবে।') + '</p>' +
+      '</div></div>';
+    el.innerHTML = html;
+    return;
+  }
+
+  const rows = items.map((item) =>
+    '<tr><td><div class="row-with-icon">' + iconTile('file') +
+    '<div><div class="row-name">' + esc(item.name) + '</div>' +
+    '<div class="muted small">আগের জায়গা: <span class="mono-path">' + esc(item.originalPath) + '</span></div>' +
+    '<div class="muted small">মোছা হয়েছে ' + esc(fmtDate(item.deletedAt)) +
+    (item.action ? ' · ' + esc(item.action) : '') + '</div>' +
+    '</div></div></td>' +
+    '<td class="num"><strong>' + fmtSize(item.size) + '</strong></td>' +
+    '<td class="num"><div class="row-actions">' +
+    '<button class="btn btn-ghost btn-small forget-btn" data-id="' + item.id + '">' +
+    icon('x') + 'তালিকা থেকে সরাও</button></div></td></tr>').join('');
+
+  html += '<div class="card"><p class="muted small">' +
+    '“তালিকা থেকে সরাও” চাপলে শুধু এই তালিকার হিসাবটা মুছবে — ' +
+    (isWin() ? 'Recycle Bin-এর জিনিস থেকে যাবে।' : 'Trash-এর জিনিস থেকে যাবে।') +
+    '</p><table><thead><tr><th>জিনিস</th><th class="num">আকার</th><th class="num">কাজ</th></tr></thead>' +
+    '<tbody>' + rows + '</tbody></table>' +
+    '<div class="total-bar"><span>মোট আকার</span><strong>' +
+    fmtSize(totalSize) + '</strong></div></div>';
+
+  el.innerHTML = html;
+  $$('.forget-btn', el).forEach((btn) => {
+    btn.onclick = async () => {
+      if (state.restoreBusy) return;
+      state.restoreBusy = true;
+      try { await window.sohaj.forgetTrashed(btn.dataset.id); } catch { /* list refresh will tell */ }
+      state.restoreBusy = false;
+      state.restoreItems = null;
+      renderIfCurrent('restore', () => renderRestore());
+    };
+  });
+}
+
 function paintRestore() {
+  if (!state.platform.canRestoreInApp) {
+    paintRestoreManaged();
+    return;
+  }
   const el = $('#view');
   const items = state.restoreItems || [];
   const messageHtml = state.restoreMessage;
@@ -1154,8 +1341,15 @@ function paintHidden(data, refreshing) {
   let html = '';
   if (state.hiddenMessage) html += state.hiddenMessage;
 
-  html += '<div class="card"><h2>' + icon('eyeOff') + ' লুকানো ফাইল কতটা জায়গা খাচ্ছে?</h2>' +
-    '<p>মোট লুকানো ফাইল <strong>' + fmtSize(data.totalSize) + '</strong>। ' +
+  const hiddenHeading = isWin()
+    ? 'AppData কতটা জায়গা খাচ্ছে?'
+    : isMac() ? 'Library কতটা জায়গা খাচ্ছে?'
+    : 'লুকানো ফাইল কতটা জায়গা খাচ্ছে?';
+  const hiddenTotalLabel = isWin()
+    ? 'মোট অ্যাপ ডেটা'
+    : isMac() ? 'মোট অ্যাপ ডেটা' : 'মোট লুকানো ফাইল';
+  html += '<div class="card"><h2>' + icon('eyeOff') + ' ' + hiddenHeading + '</h2>' +
+    '<p>' + hiddenTotalLabel + ' <strong>' + fmtSize(data.totalSize) + '</strong>। ' +
     'এর মধ্যে নিরাপদে পরিষ্কার করা যায় <strong>' + fmtSize(data.safeSize) + '</strong>' +
     (freeNow != null
       ? ' — পরিষ্কার করলে খালি জায়গা ' + fmtSize(freeNow) + ' থেকে বেড়ে প্রায় ' +
@@ -1172,7 +1366,9 @@ function paintHidden(data, refreshing) {
 
   if (!data.entries.length) {
     html += '<div class="card empty">' + icon('circleCheck') +
-      '<div class="empty-title">কোনো লুকানো ফাইল পাওয়া যায়নি</div>' +
+      '<div class="empty-title">' + (isLinux()
+        ? 'কোনো লুকানো ফাইল পাওয়া যায়নি'
+        : 'কোনো অ্যাপ ডেটা পাওয়া যায়নি') + '</div>' +
       '<p>জমে থাকা লুকানো ফাইল নেই — ল্যাপটপ পরিষ্কার আছে।</p></div>';
   }
 
@@ -1190,14 +1386,18 @@ function paintHidden(data, refreshing) {
     for (const item of items) {
       const pct = Math.max(1, Math.round((item.size / maxSize) * 100));
       let actions = '';
-      if (category === 'safe') {
+      if (item.container) {
+        // Containers are awareness-only on every OS; children are
+        // judged and removed one by one.
+        actions = '<span class="protected-note">' + icon('lock') + 'ভেতরের অংশ আলাদা করে দেখো</span>';
+      } else if (category === 'safe') {
         actions = '<button class="btn btn-primary btn-small" data-hidden-clean="' +
           esc(item.id) + '"' + (state.hiddenBusy || refreshing || item.size === 0 ? ' disabled' : '') + '>' +
           icon('sparkles') + 'পরিষ্কার করো</button>';
       } else if (category === 'caution' || category === 'unknown') {
         actions = '<button class="btn btn-ghost btn-small" data-hidden-trash="' +
           esc(item.id) + '"' + (state.hiddenBusy || refreshing ? ' disabled' : '') + '>' +
-          icon('trash') + 'Trash-এ ফেলো</button>' +
+          icon('trash') + (isWin() ? 'Recycle Bin-এ ফেলো' : 'Trash-এ ফেলো') + '</button>' +
           '<button class="btn btn-danger-ghost btn-small" data-hidden-permanent="' +
           esc(item.id) + '"' + (state.hiddenBusy || refreshing ? ' disabled' : '') + '>' +
           icon('flame') + 'স্থায়ীভাবে মুছো</button>';
@@ -1209,7 +1409,9 @@ function paintHidden(data, refreshing) {
           iconTile(item.icon || 'folder', category === 'protected' ? 'tile-muted' : '') +
           '<div class="hidden-row-text">' +
             '<div class="row-name">' + esc(item.label) + ' ' + ui.badge + '</div>' +
-            '<div class="mono-path">~/' + esc(item.rel) + '</div>' +
+            '<div class="mono-path">' + esc(isWin()
+              ? item.rel.split('/').join('\\')
+              : '~/' + item.rel) + '</div>' +
             '<p class="hidden-desc">' + esc(item.description) + '</p>' +
             '<div class="size-bar"><div class="size-bar-fill" style="width:' + pct + '%"></div></div>' +
           '</div>' +
@@ -1286,12 +1488,16 @@ function paintHidden(data, refreshing) {
       const item = byId(btn.dataset.hiddenTrash);
       if (!item) return;
       const ok = await confirmModal({
-        title: 'Trash-এ ফেলবে তো?',
+        title: isWin() ? 'Recycle Bin-এ ফেলবে তো?' : 'Trash-এ ফেলবে তো?',
         bodyHtml: '<p><strong>' + esc(item.label) + '</strong> (' + fmtSize(item.size) +
-          ') Trash-এ যাবে।</p>' +
+          (isWin() ? ') Recycle Bin-এ যাবে।</p>' : ') Trash-এ যাবে।</p>') +
           '<p style="margin-top:8px">মনে রেখো: এতে অ্যাপের <strong>সেটিং বা লগইন চলে যেতে পারে</strong>। ' +
-          'ভুল হলে “ফেরত আনা” পাতা থেকে ফেরত আনা যাবে, যতক্ষণ Trash খালি না করো।</p>',
-        confirmLabel: 'হ্যাঁ, Trash-এ ফেলো',
+          (isWin()
+            ? 'ভুল হলে Recycle Bin থেকে ফেরত আনা যাবে, যতক্ষণ Recycle Bin খালি না করো।</p>'
+            : isMac()
+              ? 'ভুল হলে Trash থেকে ফেরত আনা যাবে, যতক্ষণ Trash খালি না করো।</p>'
+              : 'ভুল হলে “ফেরত আনা” পাতা থেকে ফেরত আনা যাবে, যতক্ষণ Trash খালি না করো।</p>'),
+        confirmLabel: isWin() ? 'হ্যাঁ, Recycle Bin-এ ফেলো' : 'হ্যাঁ, Trash-এ ফেলো',
         danger: true,
       });
       if (ok) doDelete(item, 'trash');
@@ -1453,6 +1659,19 @@ function wireRestartButton() {
 
 function renderUpdates() {
   const el = $('#view');
+  if (!state.platform.canSystemUpdate) {
+    // Windows/macOS manage system updates themselves. Honest note
+    // with the real place to go — no fake update buttons.
+    el.innerHTML = '<div class="card"><h2>' + icon('circleArrowUp') + ' ' +
+      (isWin() ? 'Windows আপডেট Windows নিজেই সামলায়' : 'macOS আপডেট macOS নিজেই সামলায়') +
+      '</h2><p>' + (isWin()
+        ? 'MintKeeper Windows-এর সিস্টেম আপডেটে হাত দেয় না। আপডেট দেখতে <strong>Settings → Windows Update</strong>-এ যাও, সেখান থেকে “Check for updates” চাপো।'
+        : 'MintKeeper macOS-এর সিস্টেম আপডেটে হাত দেয় না। আপডেট দেখতে <strong>System Settings → General → Software Update</strong>-এ যাও।') +
+      '</p><p style="margin-top:8px">' +
+      'এই অ্যাপের বাকি সব কাজ — পরিষ্কার করা, অ্যাপ ডেটা দেখা, জায়গার হিসাব — এখানেই করা যাবে।' +
+      '</p></div>';
+    return;
+  }
   const r = state.updateResult;
   let resultHtml = '';
 
@@ -1488,7 +1707,9 @@ function renderUpdates() {
           ? '<div class="notice notice-info">' + icon('info') +
             '<div>' + fmtCount(r.heldBack.length) + 'টি জিনিস এখন আটকে রাখা হয়েছে (' +
             esc(r.heldBack.slice(0, 8).join(', ')) + (r.heldBack.length > 8 ? '…' : '') +
-            ')। এগুলো জোর করে বসানো হবে না — Mint নিজে ঠিক সময়ে দেবে।</div></div>'
+            (state.platform.updateMode === 'apt'
+              ? ')। এগুলো জোর করে বসানো হবে না — সিস্টেম নিজে ঠিক সময়ে দেবে।</div></div>'
+              : ')। এগুলো জোর করে বসানো হবে না — Mint নিজে ঠিক সময়ে দেবে।</div></div>')
           : '') +
         '<div class="btn-row"><button class="btn btn-primary" id="installUpdatesBtn"' +
         (state.updateBusy ? ' disabled' : '') + '>' + icon('circleArrowUp') +
@@ -1509,11 +1730,16 @@ function renderUpdates() {
     ? '<div class="update-work-grid">' + scheduleHtml + logCardHtml + '</div>'
     : scheduleHtml + logCardHtml;
 
+  const aptMode = state.platform.updateMode === 'apt';
   el.innerHTML =
-    '<div class="card"><h2>Mint-এর আপডেট এই অ্যাপ থেকেই দাও</h2>' +
+    '<div class="card"><h2>' + (aptMode
+      ? 'সিস্টেমের আপডেট এই অ্যাপ থেকেই দাও'
+      : 'Mint-এর আপডেট এই অ্যাপ থেকেই দাও') + '</h2>' +
     '<p>আপডেট আছে কিনা দেখতে নিচের বোতাম চাপো। আপডেট দিতে <strong>ইন্টারনেট লাগবে</strong>, ' +
     'আর সিস্টেমের নিজের পাসওয়ার্ডের জানালা আসবে — <strong>অ্যাপ তোমার পাসওয়ার্ড দেখে না, রাখেও না</strong>। ' +
-    'Mint-এর নিজের নিয়ম মেনেই আপডেট হবে; যেগুলো Mint আটকে রেখেছে সেগুলো জোর করে বসানো হবে না।</p>' +
+    (aptMode
+      ? 'সিস্টেমের নিজের নিয়ম মেনেই আপডেট হবে; যেগুলো আটকে রাখা হয়েছে সেগুলো জোর করে বসানো হবে না।</p>'
+      : 'Mint-এর নিজের নিয়ম মেনেই আপডেট হবে; যেগুলো Mint আটকে রেখেছে সেগুলো জোর করে বসানো হবে না।</p>') +
     '<div class="btn-row">' +
     '<button class="btn btn-primary" id="checkUpdatesBtn"' + (state.updateBusy ? ' disabled' : '') + '>' +
       icon('scanSearch') + 'আপডেট আছে কিনা দেখো</button>' +
@@ -1595,7 +1821,9 @@ function renderUpdates() {
         '<div><strong>আপডেট হয়ে গেছে।</strong> মোট সময় লেগেছে ' +
         fmtDuration(state.updateRun ? state.updateRun.finishedSec : 0) + '।' +
         (result.heldBack && result.heldBack.length
-          ? ' ' + fmtCount(result.heldBack.length) + 'টি জিনিস Mint আটকে রেখেছে, সেগুলো পরে আসবে।'
+          ? ' ' + fmtCount(result.heldBack.length) + (state.platform.updateMode === 'apt'
+            ? 'টি জিনিস আটকে রাখা হয়েছে, সেগুলো পরে আসবে।'
+            : 'টি জিনিস Mint আটকে রেখেছে, সেগুলো পরে আসবে।')
           : '') +
         '</div></div>';
       // Refresh the list so the page shows the new state.
@@ -1621,6 +1849,8 @@ function renderUpdates() {
 function sourceBadge(source) {
   if (source === 'flatpak') return '<span class="badge badge-flatpak">Flatpak</span>';
   if (source === 'snap') return '<span class="badge badge-snap">Snap</span>';
+  if (source === 'windows') return '<span class="badge badge-soft">Windows</span>';
+  if (source === 'mac') return '<span class="badge badge-soft">macOS</span>';
   return '<span class="badge badge-soft">সিস্টেম (APT)</span>';
 }
 
@@ -1636,13 +1866,16 @@ function scrollAppsLog() {
 
 function renderApps() {
   const el = $('#view');
+  if (!state.platform.canInstallCatalog) state.appsTab = 'installed';
   const tab = state.appsTab;
   el.innerHTML =
     '<div class="tabs" role="tablist">' +
     '<button class="tab' + (tab === 'installed' ? ' active' : '') + '" data-apps-tab="installed">' +
       icon('layoutGrid') + 'বসানো অ্যাপ</button>' +
-    '<button class="tab' + (tab === 'catalog' ? ' active' : '') + '" data-apps-tab="catalog">' +
-      icon('plus') + 'নতুন অ্যাপ বসাও</button>' +
+    (state.platform.canInstallCatalog
+      ? '<button class="tab' + (tab === 'catalog' ? ' active' : '') + '" data-apps-tab="catalog">' +
+        icon('plus') + 'নতুন অ্যাপ বসাও</button>'
+      : '') +
     '</div>' +
     (state.appsMessage || '') +
     '<div id="appsBody"></div>' + appsLogHtml();
@@ -1700,8 +1933,12 @@ async function renderInstalledApps() {
       ? ' <span class="badge badge-amber">বড় অ্যাপ</span>' : '';
     const action = item.protected
       ? '<span class="protected-note">' + icon('lock') + 'সিস্টেমের জরুরি অংশ</span>'
-      : '<button class="btn btn-danger-ghost btn-small uninstall-btn" data-key="' + esc(item.key) + '"' +
-        (state.appsBusy ? ' disabled' : '') + '>' + icon('trash') + 'সরাও</button>';
+      : !state.platform.canUninstallInApp
+        ? '<span class="muted small">' + (isWin()
+          ? 'Settings থেকে সরাতে হবে'
+          : 'Finder থেকে Trash-এ ফেলতে হবে') + '</span>'
+        : '<button class="btn btn-danger-ghost btn-small uninstall-btn" data-key="' + esc(item.key) + '"' +
+          (state.appsBusy ? ' disabled' : '') + '>' + icon('trash') + 'সরাও</button>';
     return '<tr><td><div class="row-with-icon">' + iconTile(item.isGui ? 'layoutGrid' : 'package') +
       '<div><div class="row-name">' + esc(item.name) + bigBadge + '</div>' +
       '<div class="muted small"><span class="mono-path">' + esc(item.packageName) + '</span>' +
@@ -1715,21 +1952,29 @@ async function renderInstalledApps() {
       '<td class="num">' + action + '</td></tr>';
   }).join('');
 
+  const installedIntro = state.platform.canUninstallInApp
+    ? '<p>মোট <strong>' + fmtCount(data.guiCount) + 'টি</strong> অ্যাপ চেনা যায় এমন, ' +
+      'সব মিলিয়ে <strong>' + fmtCount(data.totalCount) + 'টি</strong> প্যাকেজ, ' +
+      'মোট আকার প্রায় <strong>' + fmtSize(data.totalSize) + '</strong>। ' +
+      'বড় অ্যাপগুলো ওপরে আছে। সরানোর আগে অ্যাপ দেখাবে আর কী কী যাবে আর কতটা জায়গা খালি হবে। ' +
+      'সিস্টেমের জরুরি অংশ সরানো যাবে না — সেগুলোতে তালা দেওয়া আছে।</p>'
+    : '<p>মোট <strong>' + fmtCount(data.totalCount) + 'টি</strong> অ্যাপ, ' +
+      'মোট আকার প্রায় <strong>' + fmtSize(data.totalSize) + '</strong>। ' +
+      'বড় অ্যাপগুলো ওপরে আছে। ' + (isWin()
+        ? 'অ্যাপ সরাতে হলে <strong>Settings → Apps → Installed apps</strong> থেকে সরাতে হবে — এই অ্যাপ শুধু তালিকা আর আকার দেখায়।</p>'
+        : 'অ্যাপ সরাতে হলে <strong>Finder-এ Applications ফোল্ডার থেকে অ্যাপটা Trash-এ ফেলতে হবে</strong> — এই অ্যাপ শুধু তালিকা আর আকার দেখায়।</p>');
   body.innerHTML =
-    '<div class="card"><h2>বসানো অ্যাপ</h2>' +
-    '<p>মোট <strong>' + fmtCount(data.guiCount) + 'টি</strong> অ্যাপ চেনা যায় এমন, ' +
-    'সব মিলিয়ে <strong>' + fmtCount(data.totalCount) + 'টি</strong> প্যাকেজ, ' +
-    'মোট আকার প্রায় <strong>' + fmtSize(data.totalSize) + '</strong>। ' +
-    'বড় অ্যাপগুলো ওপরে আছে। সরানোর আগে অ্যাপ দেখাবে আর কী কী যাবে আর কতটা জায়গা খালি হবে। ' +
-    'সিস্টেমের জরুরি অংশ সরানো যাবে না — সেগুলোতে তালা দেওয়া আছে।</p>' +
+    '<div class="card"><h2>বসানো অ্যাপ</h2>' + installedIntro +
     '<div class="toolbar">' +
       '<label class="search-box">' + icon('search') +
         '<input type="text" id="installedSearch" placeholder="অ্যাপ খুঁজো…" value="' +
         esc(state.installedSearch) + '"></label>' +
-      '<div class="segmented">' +
-        '<button class="' + (!state.installedShowAll ? 'active' : '') + '" id="showGuiBtn">চেনা অ্যাপ</button>' +
-        '<button class="' + (state.installedShowAll ? 'active' : '') + '" id="showAllBtn">সব প্যাকেজ</button>' +
-      '</div>' +
+      (state.platform.canUninstallInApp
+        ? '<div class="segmented">' +
+          '<button class="' + (!state.installedShowAll ? 'active' : '') + '" id="showGuiBtn">চেনা অ্যাপ</button>' +
+          '<button class="' + (state.installedShowAll ? 'active' : '') + '" id="showAllBtn">সব প্যাকেজ</button>' +
+          '</div>'
+        : '') +
       '<div class="segmented">' +
         '<button class="' + (state.installedSort === 'size' ? 'active' : '') + '" id="sortSizeBtn">বড় আগে</button>' +
         '<button class="' + (state.installedSort === 'name' ? 'active' : '') + '" id="sortNameBtn">নাম অনুযায়ী</button>' +
@@ -1764,8 +2009,10 @@ async function renderInstalledApps() {
     state.installedLimit += 100;
     keepScroll(renderInstalledApps);
   };
-  $('#showGuiBtn').onclick = () => { state.installedShowAll = false; keepScroll(renderInstalledApps); };
-  $('#showAllBtn').onclick = () => { state.installedShowAll = true; keepScroll(renderInstalledApps); };
+  const showGuiBtn = $('#showGuiBtn');
+  if (showGuiBtn) showGuiBtn.onclick = () => { state.installedShowAll = false; keepScroll(renderInstalledApps); };
+  const showAllBtn = $('#showAllBtn');
+  if (showAllBtn) showAllBtn.onclick = () => { state.installedShowAll = true; keepScroll(renderInstalledApps); };
   $('#sortSizeBtn').onclick = () => { state.installedSort = 'size'; keepScroll(renderInstalledApps); };
   $('#sortNameBtn').onclick = () => { state.installedSort = 'name'; keepScroll(renderInstalledApps); };
   $('#appsRefreshBtn').onclick = () => {
@@ -2072,6 +2319,10 @@ async function renderCommands() {
   }).join('');
 
   el.innerHTML =
+    (isLinux() ? '' :
+      '<div class="notice notice-info">' + icon('info') +
+      '<div>এগুলো <strong>Linux-এর কমান্ড</strong> — শেখার জন্য রাখা হয়েছে। ' +
+      'এই কম্পিউটারে এগুলো চলবে না।</div></div>') +
     '<div class="card"><h2>সবচেয়ে দরকারি ' + fmtCount(commands.length) + 'টি কমান্ড</h2>' +
     '<p>প্রতিটা কমান্ড কী কাজ করে, সহজ বাংলায়, উদাহরণসহ। এটা শেখার জায়গা — ' +
     'এখান থেকে কমান্ড চালানো যায় না, কপি করে টার্মিনালে বসাতে পারো। ' +
@@ -2235,7 +2486,7 @@ async function renderLog() {
     return;
   }
   const modeLabels = {
-    trash: 'Trash-এ ফেলা',
+    trash: isWin() ? 'Recycle Bin-এ ফেলা' : 'Trash-এ ফেলা',
     permanent: 'স্থায়ীভাবে মোছা',
     restore: 'ফেরত আনা',
     update: 'সিস্টেম আপডেট',
@@ -2245,7 +2496,9 @@ async function renderLog() {
   const items = log.map((entry) => {
     const modeLabel = modeLabels[entry.mode] || entry.mode;
     let sizeLabel;
-    if (entry.mode === 'trash') sizeLabel = fmtSize(entry.movedSize) + ' Trash-এ গেছে';
+    if (entry.mode === 'trash') {
+      sizeLabel = fmtSize(entry.movedSize) + (isWin() ? ' Recycle Bin-এ গেছে' : ' Trash-এ গেছে');
+    }
     else if (entry.mode === 'restore') sizeLabel = fmtCount(entry.deletedCount) + 'টি ফেরত এসেছে';
     else if (entry.mode === 'update') sizeLabel = entry.failedCount ? 'আপডেট শেষ হয়নি' : 'আপডেট হয়ে গেছে';
     else if (entry.mode === 'install') sizeLabel = entry.failedCount ? 'বসানো হয়নি' : 'বসানো হয়ে গেছে';
@@ -2350,7 +2603,16 @@ async function init() {
   $('#brandIcon').innerHTML = icon('eraser');
   $('#shieldLine').innerHTML = icon('shieldCheck') + '<span>নিরাপদ নিয়ম</span>';
   $('#modalClose').innerHTML = icon('x');
-  $('#nav').innerHTML = VIEWS.map((v) => (v.group
+  // Platform + honest capabilities from the main process, before
+  // the nav is built so pages/labels match this OS.
+  try {
+    const info = await window.sohaj.info();
+    if (info && info.platform) {
+      state.platform = { ...state.platform, ...info };
+    }
+  } catch { /* Linux defaults keep the app usable */ }
+  applyPlatformViews();
+  $('#nav').innerHTML = visibleViews().map((v) => (v.group
     ? '<div class="nav-group">' + esc(v.group) + '</div>'
     : '<button data-view="' + v.id + '">' + icon(v.icon) + esc(v.label) + '</button>')).join('');
   $$('#nav button').forEach((b) => { b.onclick = () => setView(b.dataset.view); });
